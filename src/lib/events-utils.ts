@@ -32,6 +32,22 @@ export const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const MAX_EVENT_ARTISTS = 30;
 export const MAX_EVENT_ARTIST_NAME_LENGTH = 80;
+export const MAX_EVENT_ARTIST_ROLE_LENGTH = 80;
+export const MAX_EVENT_RESERVATION_URL_LENGTH = 500;
+export const MAX_EVENT_TIME_TEXT_LENGTH = 80;
+
+export const EVENT_ARTIST_ROLE_SUGGESTIONS = [
+  "Bhagavatha (singer)",
+  "Maddale",
+  "Chende",
+  "Lead performer",
+  "Director",
+] as const;
+
+export interface EventArtistItem {
+  name: string;
+  role: string | null;
+}
 
 export function slugifyEventTitle(title: string): string {
   return title
@@ -46,21 +62,57 @@ export function slugifyEventTitle(title: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export function normalizeArtistList(rawArtists: readonly string[]): string[] {
+export function normalizeEventArtists(
+  rawArtists: ReadonlyArray<{ name: string; role?: string | null }>,
+): EventArtistItem[] {
   const seen = new Set<string>();
-  const result: string[] = [];
+  const result: EventArtistItem[] = [];
 
   for (const item of rawArtists) {
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
+    const name = item.name.trim();
+    if (!name) continue;
+    const trimmedRole = item.role?.trim() ?? "";
+    const role = trimmedRole || null;
+    const key = `${name.toLowerCase()}\0${(role ?? "").toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push(trimmed);
+    result.push({ name, role });
     if (result.length >= MAX_EVENT_ARTISTS) break;
   }
 
   return result;
+}
+
+export function isValidHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeReservationUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_EVENT_RESERVATION_URL_LENGTH) {
+    return null;
+  }
+  return isValidHttpUrl(trimmed) ? trimmed : null;
+}
+
+export function formatEventCardArtistsSummary(
+  artists: ReadonlyArray<{ name: string }>,
+): string {
+  const names = artists.map((artist) => artist.name.trim()).filter(Boolean);
+  if (names.length === 0) return "";
+  if (names.length <= 3) return names.join(", ");
+  return `${names.slice(0, 3).join(", ")} +${names.length - 3} more`;
 }
 
 function pad2(n: number): string {
@@ -156,6 +208,48 @@ const publicCalendarDateFormatter = new Intl.DateTimeFormat("en-GB", {
  */
 export function formatCalendarDatePublic(date: Date): string {
   return publicCalendarDateFormatter.format(date);
+}
+
+const weekdayCalendarDatePartsFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/**
+ * Formats a `@db.Date` value with weekday in English using UTC
+ * (e.g. "Saturday, 28 November 2026").
+ */
+export function formatCalendarDateWithWeekday(date: Date): string {
+  const parts = weekdayCalendarDatePartsFormatter.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      map[part.type] = part.value;
+    }
+  }
+  return `${map.weekday}, ${map.day} ${map.month} ${map.year}`;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Returns a short countdown label for upcoming calendar dates ("Today",
+ * "Tomorrow", "In N days"), or null for past dates.
+ */
+export function getUpcomingCountdownLabel(
+  eventStartDate: Date,
+  todayBerlinDate: Date,
+): string | null {
+  const diffDays = Math.round(
+    (eventStartDate.getTime() - todayBerlinDate.getTime()) / MS_PER_DAY,
+  );
+  if (diffDays < 0) return null;
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  return `In ${diffDays} days`;
 }
 
 /**

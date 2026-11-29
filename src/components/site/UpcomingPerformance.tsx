@@ -33,7 +33,7 @@ export function UpcomingPerformance({
                   Witness <span className="italic">Yakshagana</span> Live
                 </>
               }
-              lede="Our next performance will be announced soon."
+              lede="Next performance could be in your city! Contact us for an unforgettable evening of traditional dance-theatre under the European sky."
             />
             <div className="flex flex-wrap items-center gap-3 self-start md:self-end shrink-0">
               <Button asChild variant="forest" size="pill">

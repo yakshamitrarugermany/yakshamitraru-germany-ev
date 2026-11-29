@@ -2,7 +2,8 @@
 
 import { auth } from "@/lib/auth";
 import {
-  normalizeArtistList,
+  isValidHttpUrl,
+  normalizeEventArtists,
   parseCalendarDateToUtcDate,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
@@ -101,7 +102,17 @@ export async function createEventAction(
     };
   }
 
-  const artists = normalizeArtistList(data.artists);
+  if (data.reservationUrl && !isValidHttpUrl(data.reservationUrl)) {
+    return {
+      success: false,
+      error: "Please check the highlighted fields and try again.",
+      fieldErrors: {
+        reservationUrl: "Please enter a valid http:// or https:// URL",
+      },
+    };
+  }
+
+  const artists = normalizeEventArtists(data.artists);
 
   try {
     let finalSlug = data.slug;
@@ -123,25 +134,41 @@ export async function createEventAction(
       finalSlug = await resolveUniqueSlug(finalSlug);
     }
 
-    const created = await prisma.event.create({
-      data: {
-        title: data.title,
-        yakshaganaTitle: data.yakshaganaTitle || null,
-        organisedBy: data.organisedBy || null,
-        artists,
-        slug: finalSlug,
-        description: data.description,
-        eventType: data.eventType,
-        startDate,
-        venueName: data.venueName || null,
-        address: data.address || null,
-        city: data.city || null,
-        country: data.country || "Germany",
-        bookingRequired: data.bookingRequired,
-        status: data.status,
-        createdById: session.user.id,
-      },
-      select: { id: true, slug: true },
+    const created = await prisma.$transaction(async (tx) => {
+      const event = await tx.event.create({
+        data: {
+          title: data.title,
+          yakshaganaTitle: data.yakshaganaTitle || null,
+          organisedBy: data.organisedBy || null,
+          slug: finalSlug,
+          description: data.description,
+          eventType: data.eventType,
+          startDate,
+          timeText: data.timeText || null,
+          reservationUrl: data.reservationUrl || null,
+          venueName: data.venueName || null,
+          address: data.address || null,
+          city: data.city || null,
+          country: data.country || "Germany",
+          bookingRequired: data.bookingRequired,
+          status: data.status,
+          createdById: session.user.id,
+        },
+        select: { id: true, slug: true },
+      });
+
+      if (artists.length > 0) {
+        await tx.eventArtist.createMany({
+          data: artists.map((artist, index) => ({
+            eventId: event.id,
+            name: artist.name,
+            role: artist.role,
+            sortOrder: index + 1,
+          })),
+        });
+      }
+
+      return event;
     });
 
     revalidatePath("/");
@@ -209,7 +236,17 @@ export async function updateEventAction(
     };
   }
 
-  const artists = normalizeArtistList(data.artists);
+  if (data.reservationUrl && !isValidHttpUrl(data.reservationUrl)) {
+    return {
+      success: false,
+      error: "Please check the highlighted fields and try again.",
+      fieldErrors: {
+        reservationUrl: "Please enter a valid http:// or https:// URL",
+      },
+    };
+  }
+
+  const artists = normalizeEventArtists(data.artists);
 
   try {
     let finalSlug = data.slug;
@@ -231,25 +268,45 @@ export async function updateEventAction(
       finalSlug = await resolveUniqueSlug(finalSlug, eventId);
     }
 
-    const updated = await prisma.event.update({
-      where: { id: eventId },
-      data: {
-        title: data.title,
-        yakshaganaTitle: data.yakshaganaTitle || null,
-        organisedBy: data.organisedBy || null,
-        artists,
-        slug: finalSlug,
-        description: data.description,
-        eventType: data.eventType,
-        startDate,
-        venueName: data.venueName || null,
-        address: data.address || null,
-        city: data.city || null,
-        country: data.country || "Germany",
-        bookingRequired: data.bookingRequired,
-        status: data.status,
-      },
-      select: { id: true, slug: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const event = await tx.event.update({
+        where: { id: eventId },
+        data: {
+          title: data.title,
+          yakshaganaTitle: data.yakshaganaTitle || null,
+          organisedBy: data.organisedBy || null,
+          slug: finalSlug,
+          description: data.description,
+          eventType: data.eventType,
+          startDate,
+          timeText: data.timeText || null,
+          reservationUrl: data.reservationUrl || null,
+          venueName: data.venueName || null,
+          address: data.address || null,
+          city: data.city || null,
+          country: data.country || "Germany",
+          bookingRequired: data.bookingRequired,
+          status: data.status,
+        },
+        select: { id: true, slug: true },
+      });
+
+      await tx.eventArtist.deleteMany({
+        where: { eventId },
+      });
+
+      if (artists.length > 0) {
+        await tx.eventArtist.createMany({
+          data: artists.map((artist, index) => ({
+            eventId,
+            name: artist.name,
+            role: artist.role,
+            sortOrder: index + 1,
+          })),
+        });
+      }
+
+      return event;
     });
 
     revalidatePath("/");

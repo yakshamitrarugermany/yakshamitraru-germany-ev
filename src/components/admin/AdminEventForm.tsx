@@ -19,11 +19,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { showAdminErrorToast } from "@/lib/admin-toast";
 import {
+  EVENT_ARTIST_ROLE_SUGGESTIONS,
   EVENT_TYPE_LABELS,
   EVENT_TYPE_VALUES,
   getBerlinTodayDateString,
   MAX_EVENT_ARTIST_NAME_LENGTH,
+  MAX_EVENT_ARTIST_ROLE_LENGTH,
   MAX_EVENT_ARTISTS,
+  MAX_EVENT_RESERVATION_URL_LENGTH,
+  MAX_EVENT_TIME_TEXT_LENGTH,
   parseCalendarDateToUtcDate,
   POST_STATUS_LABELS,
   POST_STATUS_VALUES,
@@ -31,11 +35,23 @@ import {
 } from "@/lib/events-utils";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, RotateCcw, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type KeyboardEvent } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useMemo } from "react";
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 
 interface AdminEventFormProps {
   mode: "create" | "edit";
@@ -60,8 +76,6 @@ export function AdminEventForm({
   defaultValues,
 }: AdminEventFormProps) {
   const router = useRouter();
-  const [artistDraft, setArtistDraft] = useState("");
-  const [artistInputError, setArtistInputError] = useState<string | null>(null);
 
   const berlinTodayStr = useMemo(() => getBerlinTodayDateString(), []);
 
@@ -85,6 +99,8 @@ export function AdminEventForm({
       description: defaultValues?.description ?? "",
       eventType: defaultValues?.eventType ?? "PERFORMANCE",
       startDate: defaultValues?.startDate ?? "",
+      timeText: defaultValues?.timeText ?? "",
+      reservationUrl: defaultValues?.reservationUrl ?? "",
       venueName: defaultValues?.venueName ?? "",
       address: defaultValues?.address ?? "",
       city: defaultValues?.city ?? "",
@@ -94,11 +110,20 @@ export function AdminEventForm({
     },
   });
 
+  const {
+    fields: artistFields,
+    append: appendArtist,
+    remove: removeArtist,
+    move: moveArtist,
+  } = useFieldArray({
+    control,
+    name: "artists",
+  });
+
   const watchedDescription = useWatch({ control, name: "description" }) ?? "";
   const watchedSlug = useWatch({ control, name: "slug" }) ?? "";
   const watchedSlugManual = useWatch({ control, name: "slugManuallyEdited" });
   const watchedStartDate = useWatch({ control, name: "startDate" }) ?? "";
-  const watchedArtists = useWatch({ control, name: "artists" }) ?? [];
 
   const titleRegistration = register("title");
   const slugRegistration = register("slug");
@@ -114,92 +139,12 @@ export function AdminEventForm({
     watchedSlug.trim() || "<page-link>"
   }`;
 
-  function addArtistsFromRaw(raw: string) {
-    setArtistInputError(null);
-    const current = getValues("artists") ?? [];
-    const parts = raw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    if (parts.length === 0) return;
-
-    const existingKeys = new Set(current.map((a) => a.toLowerCase()));
-    const next = [...current];
-
-    for (const name of parts) {
-      if (name.length > MAX_EVENT_ARTIST_NAME_LENGTH) {
-        setArtistInputError(
-          `Each artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters.`,
-        );
-        return;
-      }
-      if (next.length >= MAX_EVENT_ARTISTS) {
-        setArtistInputError(`You can add at most ${MAX_EVENT_ARTISTS} artists.`);
-        break;
-      }
-      const key = name.toLowerCase();
-      if (existingKeys.has(key)) {
-        continue;
-      }
-      existingKeys.add(key);
-      next.push(name);
-    }
-
-    setValue("artists", next, { shouldDirty: true, shouldValidate: true });
-    setArtistDraft("");
-  }
-
-  function removeArtistAt(index: number) {
-    setArtistInputError(null);
-    const current = getValues("artists") ?? [];
-    const next = current.filter((_, i) => i !== index);
-    setValue("artists", next, { shouldDirty: true, shouldValidate: true });
-  }
-
-  function handleArtistKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      if (artistDraft.trim()) {
-        addArtistsFromRaw(artistDraft);
-      }
-    } else if (
-      e.key === "Backspace" &&
-      artistDraft === "" &&
-      watchedArtists.length > 0
-    ) {
-      removeArtistAt(watchedArtists.length - 1);
-    }
-  }
-
   async function onSubmit(values: EventFormValues) {
-    // If user typed an artist name and immediately clicked Submit without Enter/comma
-    let submitValues = values;
-    if (artistDraft.trim()) {
-      const trimmedDraft = artistDraft.trim();
-      if (trimmedDraft.length > MAX_EVENT_ARTIST_NAME_LENGTH) {
-        setArtistInputError(
-          `Each artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters.`,
-        );
-        return;
-      }
-      const current = values.artists ?? [];
-      const exists = current.some(
-        (a) => a.toLowerCase() === trimmedDraft.toLowerCase(),
-      );
-      if (!exists && current.length < MAX_EVENT_ARTISTS) {
-        const merged = [...current, trimmedDraft];
-        setValue("artists", merged, { shouldDirty: true });
-        submitValues = { ...values, artists: merged };
-      }
-      setArtistDraft("");
-    }
-
     try {
       const result =
         mode === "create"
-          ? await createEventAction(submitValues)
-          : await updateEventAction(eventId!, submitValues);
+          ? await createEventAction(values)
+          : await updateEventAction(eventId!, values);
 
       if (result.success) {
         const flag = mode === "create" ? "created" : "updated";
@@ -469,11 +414,13 @@ export function AdminEventForm({
         </div>
       </div>
 
-      {/* Event date */}
+      {/* Event date & time */}
       <div className="border-t border-border pt-6">
-        <h3 className="font-serif text-xl text-forest-deep mb-4">Event date</h3>
-        <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-          <div className="w-full sm:max-w-xs">
+        <h3 className="font-serif text-xl text-forest-deep mb-4">
+          Event date &amp; time
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
             <label htmlFor="event-start-date" className={labelClass}>
               Date <span className="text-crimson">*</span>
             </label>
@@ -493,95 +440,198 @@ export function AdminEventForm({
                 {errors.startDate.message}
               </p>
             )}
+            {startDatePlacement && (
+              <div className="mt-2">
+                <span
+                  role="status"
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium",
+                    startDatePlacement === "upcoming"
+                      ? "border-forest-deep/20 bg-forest-deep/10 text-forest-deep"
+                      : "border-border bg-muted text-ink-soft",
+                  )}
+                >
+                  {startDatePlacement === "upcoming"
+                    ? "Will appear under Upcoming"
+                    : "Will appear under Past"}
+                </span>
+              </div>
+            )}
           </div>
 
-          {startDatePlacement && (
-            <div className="sm:pb-2">
-              <span
-                role="status"
-                className={cn(
-                  "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium",
-                  startDatePlacement === "upcoming"
-                    ? "border-forest-deep/20 bg-forest-deep/10 text-forest-deep"
-                    : "border-border bg-muted text-ink-soft",
-                )}
-              >
-                {startDatePlacement === "upcoming"
-                  ? "Will appear under Upcoming"
-                  : "Will appear under Past"}
-              </span>
-            </div>
-          )}
+          <div>
+            <label htmlFor="event-time-text" className={labelClass}>
+              Time (optional)
+            </label>
+            <input
+              id="event-time-text"
+              type="text"
+              maxLength={MAX_EVENT_TIME_TEXT_LENGTH}
+              placeholder='e.g. from 14:00 or Doors 17:30, show 18:00'
+              aria-invalid={errors.timeText ? true : undefined}
+              aria-describedby={
+                errors.timeText
+                  ? "event-time-text-error"
+                  : "event-time-text-hint"
+              }
+              className={inputClass}
+              {...register("timeText")}
+            />
+            <p id="event-time-text-hint" className={helperClass}>
+              Free text shown as written, for example &ldquo;from 14:00&rdquo;
+              or &ldquo;Doors 17:30, show 18:00&rdquo;.
+            </p>
+            {errors.timeText && (
+              <p id="event-time-text-error" className={errorClass}>
+                {errors.timeText.message}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Artists who performed */}
+      {/* Artists (performing, or who performed) */}
       <div className="border-t border-border pt-6">
-        <div className="flex items-baseline justify-between gap-2 mb-1.5">
-          <label htmlFor="event-artists-input" className="eyebrow text-ink-soft">
-            Artists who performed
-          </label>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+          <h3 className="font-serif text-xl text-forest-deep">
+            Artists (performing, or who performed)
+          </h3>
           <span className="font-mono text-xs tabular-nums text-ink-soft">
-            {watchedArtists.length} / {MAX_EVENT_ARTISTS}
+            {artistFields.length} / {MAX_EVENT_ARTISTS}
           </span>
         </div>
-
-        <div className="rounded-md border border-input bg-background px-3 py-2 focus-within:border-forest-deep transition-colors">
-          {watchedArtists.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-2">
-              {watchedArtists.map((artist, index) => (
-                <span
-                  key={`${artist}-${index}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-foreground"
-                >
-                  <span>{artist}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeArtistAt(index)}
-                    aria-label={`Remove ${artist}`}
-                    className="text-ink-soft hover:text-crimson transition-colors cursor-pointer"
-                  >
-                    <X className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          <input
-            id="event-artists-input"
-            type="text"
-            value={artistDraft}
-            maxLength={MAX_EVENT_ARTIST_NAME_LENGTH + 10}
-            disabled={watchedArtists.length >= MAX_EVENT_ARTISTS}
-            placeholder={
-              watchedArtists.length >= MAX_EVENT_ARTISTS
-                ? `Maximum of ${MAX_EVENT_ARTISTS} artists reached`
-                : "Type an artist name and press Enter or comma…"
-            }
-            onChange={(e) => {
-              const val = e.target.value;
-              setArtistInputError(null);
-              if (val.includes(",")) {
-                addArtistsFromRaw(val);
-              } else {
-                setArtistDraft(val);
-              }
-            }}
-            onKeyDown={handleArtistKeyDown}
-            onBlur={() => {
-              if (artistDraft.trim()) {
-                addArtistsFromRaw(artistDraft);
-              }
-            }}
-            className="w-full bg-transparent py-0.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
-          />
-        </div>
-        <p className={helperClass}>
-          Optional. Press Enter or comma to add a name; click × to remove.
+        <p className="text-xs text-ink-soft mb-4">
+          What they performed or led, for example Bhagavatha (singer), Maddale,
+          Chende, Lead performer, Director. Order is the display order.
         </p>
-        {(artistInputError || errors.artists?.message) && (
+
+        <datalist id="event-artist-role-suggestions">
+          {EVENT_ARTIST_ROLE_SUGGESTIONS.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+
+        {artistFields.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border bg-background/60 px-4 py-5 text-sm text-ink-soft">
+            No artists listed yet.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {artistFields.map((field, index) => {
+              const nameError = errors.artists?.[index]?.name;
+              const roleError = errors.artists?.[index]?.role;
+              return (
+                <div
+                  key={field.id}
+                  className="rounded-lg border border-border bg-background/60 p-3.5 sm:p-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-start">
+                    <div>
+                      <label
+                        htmlFor={`event-artist-name-${index}`}
+                        className={labelClass}
+                      >
+                        Name <span className="text-crimson">*</span>
+                      </label>
+                      <input
+                        id={`event-artist-name-${index}`}
+                        type="text"
+                        maxLength={MAX_EVENT_ARTIST_NAME_LENGTH}
+                        placeholder="Artist name"
+                        aria-invalid={nameError ? true : undefined}
+                        className={inputClass}
+                        {...register(`artists.${index}.name`)}
+                      />
+                      {nameError && (
+                        <p className={errorClass}>{nameError.message}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`event-artist-role-${index}`}
+                        className={labelClass}
+                      >
+                        Role
+                      </label>
+                      <input
+                        id={`event-artist-role-${index}`}
+                        type="text"
+                        maxLength={MAX_EVENT_ARTIST_ROLE_LENGTH}
+                        list="event-artist-role-suggestions"
+                        placeholder="e.g. Bhagavatha (singer)"
+                        aria-invalid={roleError ? true : undefined}
+                        className={inputClass}
+                        {...register(`artists.${index}.role`)}
+                      />
+                      {roleError && (
+                        <p className={errorClass}>{roleError.message}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 sm:pt-6">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={index === 0}
+                        onClick={() => moveArtist(index, index - 1)}
+                        aria-label={`Move artist ${index + 1} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={index === artistFields.length - 1}
+                        onClick={() => moveArtist(index, index + 1)}
+                        aria-label={`Move artist ${index + 1} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => removeArtist(index)}
+                        aria-label={`Remove artist ${index + 1}`}
+                        title="Remove artist"
+                        className="text-ink-soft hover:text-crimson"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={artistFields.length >= MAX_EVENT_ARTISTS}
+            onClick={() => appendArtist({ name: "", role: "" })}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add artist
+          </Button>
+          {artistFields.length >= MAX_EVENT_ARTISTS && (
+            <span className="text-xs text-ink-soft">
+              Maximum of {MAX_EVENT_ARTISTS} artists reached
+            </span>
+          )}
+        </div>
+
+        {(errors.artists?.message || errors.artists?.root?.message) && (
           <p className={errorClass}>
-            {artistInputError || errors.artists?.message}
+            {errors.artists?.message || errors.artists?.root?.message}
           </p>
         )}
       </div>
@@ -656,31 +706,61 @@ export function AdminEventForm({
         </div>
       </div>
 
-      {/* Booking toggle */}
-      <div className="border-t border-border pt-6 flex items-center justify-between gap-4">
+      {/* Booking & reservations */}
+      <div className="border-t border-border pt-6 space-y-6">
         <div>
-          <label
-            htmlFor="event-booking-required"
-            className="text-sm font-medium text-foreground block"
-          >
-            Booking required
+          <label htmlFor="event-reservation-url" className={labelClass}>
+            Reserve seats link
           </label>
-          <p className="text-xs text-ink-soft mt-0.5">
-            Indicate whether attendees need to reserve seats or register in
-            advance.
+          <input
+            id="event-reservation-url"
+            type="url"
+            maxLength={MAX_EVENT_RESERVATION_URL_LENGTH}
+            placeholder="https://example.com/tickets"
+            aria-invalid={errors.reservationUrl ? true : undefined}
+            aria-describedby={
+              errors.reservationUrl
+                ? "event-reservation-url-error"
+                : "event-reservation-url-hint"
+            }
+            className={inputClass}
+            {...register("reservationUrl")}
+          />
+          <p id="event-reservation-url-hint" className={helperClass}>
+            Where visitors can reserve seats, for example a ticket page
           </p>
-        </div>
-        <Controller
-          control={control}
-          name="bookingRequired"
-          render={({ field }) => (
-            <Switch
-              id="event-booking-required"
-              checked={field.value}
-              onCheckedChange={(checked) => field.onChange(checked)}
-            />
+          {errors.reservationUrl && (
+            <p id="event-reservation-url-error" className={errorClass}>
+              {errors.reservationUrl.message}
+            </p>
           )}
-        />
+        </div>
+
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <label
+              htmlFor="event-booking-required"
+              className="text-sm font-medium text-foreground block"
+            >
+              Booking required
+            </label>
+            <p className="text-xs text-ink-soft mt-0.5">
+              Indicate whether attendees need to reserve seats or register in
+              advance.
+            </p>
+          </div>
+          <Controller
+            control={control}
+            name="bookingRequired"
+            render={({ field }) => (
+              <Switch
+                id="event-booking-required"
+                checked={field.value}
+                onCheckedChange={(checked) => field.onChange(checked)}
+              />
+            )}
+          />
+        </div>
       </div>
 
       {/* Actions */}

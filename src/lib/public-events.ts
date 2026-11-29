@@ -1,21 +1,38 @@
-import type { Event as PrismaEvent } from "@/generated/prisma/client";
+import type {
+  Event as PrismaEvent,
+  Prisma,
+} from "@/generated/prisma/client";
 import type { EventType } from "@/generated/prisma/enums";
 import {
+  EVENT_TYPE_LABELS,
   EVENT_TYPE_VALUES,
   formatCalendarDateIso,
   formatCalendarDatePublic,
+  formatCalendarDateWithWeekday,
   getBerlinTodayCalendarDate,
+  getUpcomingCountdownLabel,
+  sanitizeReservationUrl,
+  type EventArtistItem,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
 
-export type PublicEventsWhen = "upcoming" | "past";
+export type PublicEventsWhen = "all" | "upcoming" | "past";
+
+export const PAST_EVENTS_PAGE_SIZE = 12;
+const MAX_PAST_EVENTS_LIMIT = 240;
 
 export interface PublicEventItem {
   slug: string;
   organizer: string;
   title: string;
   date: string;
+  dateWithWeekday: string;
+  countdownLabel: string | null;
   time: string;
+  timeText: string | null;
+  reservationUrl: string | null;
+  eventType: EventType;
+  eventTypeLabel: string;
   location: string;
   iso: string;
   city: string;
@@ -24,11 +41,13 @@ export interface PublicEventItem {
   status: "upcoming" | "past";
   yakshaganaTitle?: string | null;
   organisedBy?: string | null;
-  artists?: string[];
+  artists: EventArtistItem[];
 }
 
-export interface PublicEventsResult {
-  events: PublicEventItem[];
+export interface PublicEventsPageData {
+  upcomingEvents: PublicEventItem[];
+  pastEvents: PublicEventItem[];
+  totalPastCount: number;
   error: boolean;
 }
 
@@ -41,7 +60,20 @@ const DEFAULT_EVENT_IMAGE = "/images/events/event1.jpg";
 
 export function parseWhenParam(raw?: string | string[]): PublicEventsWhen {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  return value === "past" ? "past" : "upcoming";
+  if (value === "upcoming" || value === "past" || value === "all") {
+    return value;
+  }
+  return "all";
+}
+
+export function parsePastLimitParam(raw?: string | string[]): number {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value) return PAST_EVENTS_PAGE_SIZE;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < PAST_EVENTS_PAGE_SIZE) {
+    return PAST_EVENTS_PAGE_SIZE;
+  }
+  return Math.min(parsed, MAX_PAST_EVENTS_LIMIT);
 }
 
 export function parseEventTypeParam(
@@ -69,22 +101,27 @@ function getPrismaErrorCode(err: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
+type SelectedPublicEventRow = Pick<
+  PrismaEvent,
+  | "slug"
+  | "title"
+  | "yakshaganaTitle"
+  | "organisedBy"
+  | "eventType"
+  | "startDate"
+  | "timeText"
+  | "reservationUrl"
+  | "venueName"
+  | "address"
+  | "city"
+  | "country"
+  | "coverImageUrl"
+> & {
+  artists: Array<{ name: string; role: string | null }>;
+};
+
 export function mapDbEventToEventItem(
-  row: Pick<
-    PrismaEvent,
-    | "slug"
-    | "title"
-    | "yakshaganaTitle"
-    | "organisedBy"
-    | "artists"
-    | "eventType"
-    | "startDate"
-    | "venueName"
-    | "address"
-    | "city"
-    | "country"
-    | "coverImageUrl"
-  >,
+  row: SelectedPublicEventRow,
   todayBerlinDate: Date = getBerlinTodayCalendarDate(),
 ): PublicEventItem {
   const locationParts = [
@@ -102,6 +139,8 @@ export function mapDbEventToEventItem(
   const isUpcoming = row.startDate.getTime() >= todayBerlinDate.getTime();
   const organisedBy = row.organisedBy?.trim() || null;
   const yakshaganaTitle = row.yakshaganaTitle?.trim() || null;
+  const timeText = row.timeText?.trim() || null;
+  const reservationUrl = sanitizeReservationUrl(row.reservationUrl);
 
   return {
     slug: row.slug,
@@ -109,9 +148,18 @@ export function mapDbEventToEventItem(
     title: row.title,
     yakshaganaTitle,
     organisedBy,
-    artists: Array.isArray(row.artists) ? row.artists : [],
+    artists: row.artists.map((artist) => ({
+      name: artist.name.trim(),
+      role: artist.role?.trim() || null,
+    })),
     date: formatCalendarDatePublic(row.startDate),
-    time: "",
+    dateWithWeekday: formatCalendarDateWithWeekday(row.startDate),
+    countdownLabel: getUpcomingCountdownLabel(row.startDate, todayBerlinDate),
+    time: timeText || "",
+    timeText,
+    reservationUrl,
+    eventType: row.eventType,
+    eventTypeLabel: EVENT_TYPE_LABELS[row.eventType],
     location,
     iso: formatCalendarDateIso(row.startDate),
     city,
@@ -126,49 +174,88 @@ const PUBLIC_EVENT_SELECT = {
   title: true,
   yakshaganaTitle: true,
   organisedBy: true,
-  artists: true,
+  artists: {
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: {
+      name: true,
+      role: true,
+    },
+  },
   eventType: true,
   startDate: true,
+  timeText: true,
+  reservationUrl: true,
   venueName: true,
   address: true,
   city: true,
   country: true,
   coverImageUrl: true,
-} as const;
+} satisfies Prisma.EventSelect;
 
-export async function getPublicEvents(options: {
+export async function getPublicEventsPageData(options: {
   when: PublicEventsWhen;
   type?: EventType;
-}): Promise<PublicEventsResult> {
-  const { when, type } = options;
+  pastLimit?: number;
+}): Promise<PublicEventsPageData> {
+  const { when, type, pastLimit = PAST_EVENTS_PAGE_SIZE } = options;
 
   if (!process.env.DATABASE_URL?.trim()) {
     console.error(
       "[public-events] DATABASE_URL is not configured; cannot load events.",
     );
-    return { events: [], error: true };
+    return { upcomingEvents: [], pastEvents: [], totalPastCount: 0, error: true };
   }
 
   try {
     const todayBerlinDate = getBerlinTodayCalendarDate();
-    const rows = await prisma.event.findMany({
-      where: {
-        status: "PUBLISHED",
-        startDate:
-          when === "upcoming"
-            ? { gte: todayBerlinDate }
-            : { lt: todayBerlinDate },
-        ...(type ? { eventType: type } : {}),
-      },
-      orderBy: [
-        { startDate: when === "upcoming" ? "asc" : "desc" },
-        { createdAt: "asc" },
-      ],
-      select: PUBLIC_EVENT_SELECT,
-    });
+    const typeFilter = type ? { eventType: type } : {};
+
+    const needUpcoming = when === "all" || when === "upcoming";
+    const needPast = when === "all" || when === "past";
+
+    const [upcomingRows, pastRows, totalPastCount] = await Promise.all([
+      needUpcoming
+        ? prisma.event.findMany({
+            where: {
+              status: "PUBLISHED",
+              startDate: { gte: todayBerlinDate },
+              ...typeFilter,
+            },
+            orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+            select: PUBLIC_EVENT_SELECT,
+          })
+        : Promise.resolve([]),
+      needPast
+        ? prisma.event.findMany({
+            where: {
+              status: "PUBLISHED",
+              startDate: { lt: todayBerlinDate },
+              ...typeFilter,
+            },
+            orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+            take: pastLimit,
+            select: PUBLIC_EVENT_SELECT,
+          })
+        : Promise.resolve([]),
+      needPast
+        ? prisma.event.count({
+            where: {
+              status: "PUBLISHED",
+              startDate: { lt: todayBerlinDate },
+              ...typeFilter,
+            },
+          })
+        : Promise.resolve(0),
+    ]);
 
     return {
-      events: rows.map((row) => mapDbEventToEventItem(row, todayBerlinDate)),
+      upcomingEvents: upcomingRows.map((row) =>
+        mapDbEventToEventItem(row, todayBerlinDate),
+      ),
+      pastEvents: pastRows.map((row) =>
+        mapDbEventToEventItem(row, todayBerlinDate),
+      ),
+      totalPastCount,
       error: false,
     };
   } catch (err) {
@@ -176,7 +263,7 @@ export async function getPublicEvents(options: {
       code: getPrismaErrorCode(err) || undefined,
       message: sanitizeDbErrorMessage(err),
     });
-    return { events: [], error: true };
+    return { upcomingEvents: [], pastEvents: [], totalPastCount: 0, error: true };
   }
 }
 
@@ -213,29 +300,6 @@ export async function getNextPublicPerformance(): Promise<NextPerformanceResult>
       },
     );
     return { event: null, error: true };
-  }
-}
-
-export async function hasPublicPastEvents(): Promise<boolean> {
-  if (!process.env.DATABASE_URL?.trim()) {
-    return false;
-  }
-
-  try {
-    const todayBerlinDate = getBerlinTodayCalendarDate();
-    const count = await prisma.event.count({
-      where: {
-        status: "PUBLISHED",
-        startDate: { lt: todayBerlinDate },
-      },
-    });
-    return count > 0;
-  } catch (err) {
-    console.error("[public-events] Failed to check past events count:", {
-      code: getPrismaErrorCode(err) || undefined,
-      message: sanitizeDbErrorMessage(err),
-    });
-    return false;
   }
 }
 
