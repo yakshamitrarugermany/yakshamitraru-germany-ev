@@ -37,9 +37,9 @@ export default async function EventsPage({
   const when = parseWhenParam(resolvedSearchParams.when);
   const type = parseEventTypeParam(resolvedSearchParams.type);
 
-  const events = await getPublicEvents({ when, type });
+  const { events, error } = await getPublicEvents({ when, type });
   const hasPastEvents =
-    when === "upcoming" && events.length === 0
+    !error && when === "upcoming" && events.length === 0
       ? await hasPublicPastEvents()
       : false;
 
@@ -49,6 +49,7 @@ export default async function EventsPage({
       when={when}
       type={type}
       hasPastEvents={hasPastEvents}
+      loadError={error}
     />
   );
 }

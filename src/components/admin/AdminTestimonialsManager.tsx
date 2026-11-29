@@ -5,8 +5,9 @@ import {
   deleteTestimonialAction,
   moveTestimonialAction,
   rejectTestimonialAction,
-  updateTestimonialNameAction,
+  updateTestimonialDetailsAction,
 } from "@/app/admin/(dashboard)/testimonials/actions";
+import { TESTIMONIAL_ROLES } from "@/app/testimonials/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +19,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { TestimonialStatus } from "@/generated/prisma/enums";
 import { showAdminErrorToast, showAdminSuccessToast } from "@/lib/admin-toast";
+import {
+  TESTIMONIAL_LANGUAGES,
+  TESTIMONIAL_LANGUAGE_LABELS,
+  type TestimonialLang,
+} from "@/lib/testimonials-types";
 import { cn } from "@/lib/utils";
 import {
   ArrowDown,
@@ -39,10 +52,13 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 export interface AdminTestimonialItem {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  affiliation: string | null;
   role: string | null;
   event: string | null;
   city: string | null;
+  country: string | null;
+  language: TestimonialLang;
   text: string;
   status: TestimonialStatus;
   sortOrder: number;
@@ -54,6 +70,15 @@ interface AdminTestimonialsManagerProps {
   approved: AdminTestimonialItem[];
   rejected: AdminTestimonialItem[];
   initialTab: TestimonialStatus;
+}
+
+interface EditDetailsDraft {
+  name: string;
+  affiliation: string;
+  role: string;
+  city: string;
+  country: string;
+  language: TestimonialLang;
 }
 
 const TAB_CONFIG: Array<{
@@ -90,6 +115,14 @@ function isLongReview(text: string): boolean {
   return text.split(/\r?\n/).length > 3;
 }
 
+function normalizeRoleForSelect(role: string | null): string {
+  if (role === "Audience") return "Audience member";
+  if (role && (TESTIMONIAL_ROLES as readonly string[]).includes(role)) {
+    return role;
+  }
+  return "Audience member";
+}
+
 export function AdminTestimonialsManager({
   pending,
   approved,
@@ -108,11 +141,11 @@ export function AdminTestimonialsManager({
       | "up"
       | "down"
       | "delete"
-      | "editName";
+      | "editDetails";
   } | null>(null);
-  const [editingNameId, setEditingNameId] = useState<string | null>(null);
-  const [editingNameDraft, setEditingNameDraft] = useState("");
-  const [editingNameError, setEditingNameError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<EditDetailsDraft | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminTestimonialItem | null>(
     null,
   );
@@ -165,6 +198,89 @@ export function AdminTestimonialsManager({
 
   function toggleExpanded(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function startEditingDetails(item: AdminTestimonialItem) {
+    setEditingId(item.id);
+    setEditDraft({
+      name: item.name,
+      affiliation: item.affiliation ?? "",
+      role: normalizeRoleForSelect(item.role),
+      city: item.city ?? "",
+      country: item.country ?? "",
+      language: item.language,
+    });
+    setEditError(null);
+  }
+
+  function cancelEditingDetails() {
+    setEditingId(null);
+    setEditDraft(null);
+    setEditError(null);
+  }
+
+  async function handleSaveDetails(
+    e: FormEvent<HTMLFormElement>,
+    item: AdminTestimonialItem,
+  ) {
+    e.preventDefault();
+    if (!editDraft) return;
+
+    const trimmedName = editDraft.name.trim();
+    const trimmedAffiliation = editDraft.affiliation.trim();
+    const trimmedCity = editDraft.city.trim();
+    const trimmedCountry = editDraft.country.trim();
+
+    if (trimmedName.length < 2) {
+      setEditError("Name must be at least 2 characters.");
+      return;
+    }
+    if (trimmedName.length > 100) {
+      setEditError("Name must be 100 characters or fewer.");
+      return;
+    }
+    if (trimmedAffiliation.length > 150) {
+      setEditError("Affiliation must be 150 characters or fewer.");
+      return;
+    }
+    if (trimmedCity.length > 80) {
+      setEditError("City must be 80 characters or fewer.");
+      return;
+    }
+    if (trimmedCountry.length > 80) {
+      setEditError("Country must be 80 characters or fewer.");
+      return;
+    }
+
+    setEditError(null);
+    setBusyAction({ id: item.id, action: "editDetails" });
+    try {
+      const result = await updateTestimonialDetailsAction(item.id, {
+        name: trimmedName,
+        affiliation: trimmedAffiliation,
+        role: editDraft.role,
+        city: trimmedCity,
+        country: trimmedCountry,
+        language: editDraft.language,
+      });
+      if (result.success) {
+        cancelEditingDetails();
+        showAdminSuccessToast(
+          "Review details updated.",
+          "admin-testimonial-details",
+        );
+        router.refresh();
+      } else {
+        setEditError(result.error);
+      }
+    } catch {
+      showAdminErrorToast(
+        "Could not update the review details right now. Please try again.",
+        "admin-testimonial-details-error",
+      );
+    } finally {
+      setBusyAction(null);
+    }
   }
 
   async function handleApprove(item: AdminTestimonialItem) {
@@ -242,57 +358,6 @@ export function AdminTestimonialsManager({
     }
   }
 
-  function startEditingName(item: AdminTestimonialItem) {
-    setEditingNameId(item.id);
-    setEditingNameDraft(item.name);
-    setEditingNameError(null);
-  }
-
-  function cancelEditingName() {
-    setEditingNameId(null);
-    setEditingNameDraft("");
-    setEditingNameError(null);
-  }
-
-  async function handleSaveName(
-    e: FormEvent<HTMLFormElement>,
-    item: AdminTestimonialItem,
-  ) {
-    e.preventDefault();
-    const trimmed = editingNameDraft.trim();
-    if (trimmed.length < 2) {
-      setEditingNameError("Name must be at least 2 characters.");
-      return;
-    }
-    if (trimmed.length > 100) {
-      setEditingNameError("Name must be 100 characters or fewer.");
-      return;
-    }
-
-    setEditingNameError(null);
-    setBusyAction({ id: item.id, action: "editName" });
-    try {
-      const result = await updateTestimonialNameAction(item.id, trimmed);
-      if (result.success) {
-        cancelEditingName();
-        showAdminSuccessToast(
-          "Reviewer name updated.",
-          "admin-testimonial-name",
-        );
-        router.refresh();
-      } else {
-        setEditingNameError(result.error);
-      }
-    } catch {
-      showAdminErrorToast(
-        "Could not update the name right now. Please try again.",
-        "admin-testimonial-name-error",
-      );
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
     const targetId = deleteTarget.id;
@@ -321,6 +386,9 @@ export function AdminTestimonialsManager({
   }
 
   const isBusy = busyAction !== null;
+  const inputClass =
+    "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus:border-forest-deep focus:outline-none transition-colors";
+  const fieldLabelClass = "eyebrow text-[10px] text-ink-soft block mb-1";
 
   return (
     <div className="space-y-6">
@@ -401,6 +469,10 @@ export function AdminTestimonialsManager({
               const isThisRowBusy = busyAction?.id === item.id;
               const isFirst = index === 0;
               const isLast = index === visibleItems.length - 1;
+              const isEditingThis = editingId === item.id && editDraft !== null;
+              const locationDisplay = [item.city, item.country]
+                .filter(Boolean)
+                .join(", ");
 
               return (
                 <article
@@ -408,95 +480,23 @@ export function AdminTestimonialsManager({
                   className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         {activeTab === "APPROVED" && (
                           <span className="inline-flex items-center rounded-full border border-forest-deep/20 bg-forest-deep/10 px-2 py-0.5 font-mono text-xs font-medium text-forest-deep tabular-nums">
                             #{index + 1}
                           </span>
                         )}
-                        {editingNameId === item.id ? (
-                          <form
-                            onSubmit={(e) => handleSaveName(e, item)}
-                            noValidate
-                            className="flex flex-col gap-1.5 w-full max-w-md"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="text"
-                                value={editingNameDraft}
-                                maxLength={100}
-                                autoFocus
-                                disabled={isBusy}
-                                aria-label={`Display name for ${item.name}`}
-                                aria-invalid={
-                                  editingNameError ? true : undefined
-                                }
-                                aria-describedby={
-                                  editingNameError
-                                    ? `edit-name-error-${item.id}`
-                                    : undefined
-                                }
-                                onChange={(e) => {
-                                  setEditingNameDraft(e.target.value);
-                                  if (editingNameError) {
-                                    setEditingNameError(null);
-                                  }
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Escape" && !isBusy) {
-                                    cancelEditingName();
-                                  }
-                                }}
-                                className="flex-1 min-w-[180px] rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus:border-forest-deep focus:outline-none transition-colors"
-                              />
-                              <Button
-                                type="submit"
-                                variant="forest"
-                                size="sm"
-                                disabled={isBusy}
-                                aria-label={`Save name for ${item.name}`}
-                              >
-                                {isThisRowBusy &&
-                                busyAction?.action === "editName" ? (
-                                  <Loader2
-                                    className="h-3.5 w-3.5 animate-spin"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Check
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                Save
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={isBusy}
-                                aria-label={`Cancel editing name for ${item.name}`}
-                                onClick={cancelEditingName}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                            {editingNameError && (
-                              <p
-                                id={`edit-name-error-${item.id}`}
-                                className="text-xs text-crimson"
-                              >
-                                {editingNameError}
-                              </p>
-                            )}
-                          </form>
-                        ) : (
-                          <h3 className="font-serif text-xl text-forest-deep truncate">
-                            {item.name}
-                          </h3>
-                        )}
+                        <h3 className="font-serif text-xl text-forest-deep truncate">
+                          {item.name}
+                        </h3>
                       </div>
+
+                      {item.affiliation && (
+                        <p className="text-xs text-ink-soft leading-relaxed">
+                          {item.affiliation}
+                        </p>
+                      )}
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                         <span>
@@ -515,17 +515,35 @@ export function AdminTestimonialsManager({
                         <span aria-hidden="true">·</span>
                         <span>
                           <strong className="font-medium text-foreground">
-                            City:
+                            Location:
                           </strong>{" "}
-                          {item.city || "—"}
+                          {locationDisplay || "—"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          <strong className="font-medium text-foreground">
+                            Language:
+                          </strong>{" "}
+                          {TESTIMONIAL_LANGUAGE_LABELS[item.language]}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft pt-0.5">
                         <span className="inline-flex items-center gap-1.5">
-                          <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>{item.email}</span>
-                          <span className="text-[11px] italic">(admin only)</span>
+                          <Mail
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          {item.email?.trim() ? (
+                            <>
+                              <span>{item.email}</span>
+                              <span className="text-[11px] italic">
+                                (admin only)
+                              </span>
+                            </>
+                          ) : (
+                            <span className="italic">no email</span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -535,9 +553,246 @@ export function AdminTestimonialsManager({
                     </div>
                   </div>
 
-                  {/* Review body */}
+                  {/* Inline Edit details panel (metadata only, review text never editable) */}
+                  {isEditingThis && (
+                    <form
+                      onSubmit={(e) => handleSaveDetails(e, item)}
+                      noValidate
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape" && !isBusy) {
+                          cancelEditingDetails();
+                        }
+                      }}
+                      aria-label={`Edit details for ${item.name}`}
+                      className="rounded-xl border border-forest-deep/20 bg-background/70 p-4 sm:p-5 space-y-4"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                          <label
+                            htmlFor={`edit-name-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Name <span className="text-crimson">*</span>
+                          </label>
+                          <input
+                            id={`edit-name-${item.id}`}
+                            type="text"
+                            value={editDraft.name}
+                            maxLength={100}
+                            autoFocus
+                            disabled={isBusy}
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                name: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`edit-affiliation-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Affiliation
+                          </label>
+                          <input
+                            id={`edit-affiliation-${item.id}`}
+                            type="text"
+                            value={editDraft.affiliation}
+                            maxLength={150}
+                            disabled={isBusy}
+                            placeholder="Organisation, title, or role subtitle"
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                affiliation: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`edit-role-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Role
+                          </label>
+                          <Select
+                            value={editDraft.role}
+                            disabled={isBusy}
+                            onValueChange={(value) => {
+                              if (value) {
+                                setEditDraft({ ...editDraft, role: value });
+                                if (editError) setEditError(null);
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              id={`edit-role-${item.id}`}
+                              className="w-full h-9 bg-background px-3 text-sm"
+                            >
+                              <SelectValue>{editDraft.role}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {TESTIMONIAL_ROLES.map((r) => (
+                                <SelectItem key={r} value={r}>
+                                  {r}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`edit-city-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            City
+                          </label>
+                          <input
+                            id={`edit-city-${item.id}`}
+                            type="text"
+                            value={editDraft.city}
+                            maxLength={80}
+                            disabled={isBusy}
+                            placeholder="e.g. Munich"
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                city: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`edit-country-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Country
+                          </label>
+                          <input
+                            id={`edit-country-${item.id}`}
+                            type="text"
+                            value={editDraft.country}
+                            maxLength={80}
+                            disabled={isBusy}
+                            placeholder="e.g. Germany"
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                country: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`edit-language-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Language
+                          </label>
+                          <Select
+                            value={editDraft.language}
+                            disabled={isBusy}
+                            onValueChange={(value) => {
+                              if (
+                                value === "en" ||
+                                value === "de" ||
+                                value === "kn"
+                              ) {
+                                setEditDraft({
+                                  ...editDraft,
+                                  language: value,
+                                });
+                                if (editError) setEditError(null);
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              id={`edit-language-${item.id}`}
+                              className="w-full h-9 bg-background px-3 text-sm"
+                            >
+                              <SelectValue>
+                                {
+                                  TESTIMONIAL_LANGUAGE_LABELS[
+                                    editDraft.language
+                                  ]
+                                }
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {TESTIMONIAL_LANGUAGES.map((langCode) => (
+                                <SelectItem key={langCode} value={langCode}>
+                                  {TESTIMONIAL_LANGUAGE_LABELS[langCode]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      {editError && (
+                        <p role="alert" className="text-xs text-crimson">
+                          {editError}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Cancel editing details for ${item.name}`}
+                          onClick={cancelEditingDetails}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="forest"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Save details for ${item.name}`}
+                        >
+                          {isThisRowBusy &&
+                          busyAction?.action === "editDetails" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Check
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Save details
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Review body (read-only) */}
                   <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground leading-relaxed">
                     <p
+                      lang={item.language}
                       className={cn(
                         "whitespace-pre-wrap",
                         longText && !isExpanded && "line-clamp-4",
@@ -590,7 +845,9 @@ export function AdminTestimonialsManager({
                           size="sm"
                           disabled={isBusy}
                           aria-label={`Reject review from ${item.name}`}
-                          onClick={() => handleRejectOrUnpublish(item, "reject")}
+                          onClick={() =>
+                            handleRejectOrUnpublish(item, "reject")
+                          }
                         >
                           {isThisRowBusy && busyAction?.action === "reject" ? (
                             <Loader2
@@ -713,17 +970,17 @@ export function AdminTestimonialsManager({
                       </Button>
                     )}
 
-                    {editingNameId !== item.id && (
+                    {!isEditingThis && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         disabled={isBusy}
-                        aria-label={`Edit name for ${item.name}`}
-                        onClick={() => startEditingName(item)}
+                        aria-label={`Edit details for ${item.name}`}
+                        onClick={() => startEditingDetails(item)}
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit name
+                        Edit details
                       </Button>
                     )}
 
@@ -764,7 +1021,7 @@ export function AdminTestimonialsManager({
               <span className="font-medium text-foreground">
                 {deleteTarget?.name}
               </span>{" "}
-              (including their stored email address, for GDPR erasure requests).
+              (including any stored email address, for GDPR erasure requests).
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

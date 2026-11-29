@@ -1,8 +1,8 @@
 "use client";
 
 import { BrandCard } from "@/components/site/BrandCard";
-import type { Testimonial } from "@/data/testimonials";
-import { Calendar, MapPin, Sparkles } from "lucide-react";
+import type { PublicTestimonial } from "@/lib/testimonials-types";
+import { MapPin, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -26,7 +26,7 @@ export function TestimonialCard({
   highlighted = false,
   onToggleExpand,
 }: {
-  item: Testimonial;
+  item: PublicTestimonial;
   expanded?: boolean;
   highlighted?: boolean;
   onToggleExpand?: () => void;
@@ -36,7 +36,7 @@ export function TestimonialCard({
   const isActive = expanded;
 
   const locationText = [item.city, item.country].filter(Boolean).join(", ");
-  const isKannada = item.lang === "kn";
+  const isKannada = item.language === "kn";
 
   const borderAndSurfaceClass = isActive
     ? "border-2 border-[#B8863B] hover:border-[#B8863B] bg-[#FCF7EC]"
@@ -73,7 +73,7 @@ export function TestimonialCard({
         </div>
 
         <blockquote
-          lang={item.lang}
+          lang={item.language}
           style={
             isKannada
               ? {
@@ -112,14 +112,14 @@ export function TestimonialCard({
           <div className="font-serif text-lg md:text-xl font-medium text-[#7A1F2B]">
             {item.name}
           </div>
-          {item.title && (
+          {item.affiliation && (
             <div className="mt-0.5 text-xs text-ink-soft leading-relaxed">
-              {item.title}
+              {item.affiliation}
             </div>
           )}
         </div>
 
-        {(item.event || locationText || item.date) && (
+        {(item.event || locationText) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft shrink-0">
             {item.event && (
               <span className="inline-flex items-center gap-1 font-medium text-forest-deep">
@@ -127,20 +127,11 @@ export function TestimonialCard({
                 {item.event}
               </span>
             )}
-            {item.event && (locationText || item.date) && (
-              <span aria-hidden="true">·</span>
-            )}
+            {item.event && locationText && <span aria-hidden="true">·</span>}
             {locationText && (
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5 text-[#7A1F2B]/70" />
                 {locationText}
-              </span>
-            )}
-            {locationText && item.date && <span aria-hidden="true">·</span>}
-            {item.date && (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 text-ink-soft/70" />
-                {item.date}
               </span>
             )}
           </div>
@@ -150,7 +141,7 @@ export function TestimonialCard({
   );
 }
 
-export function TestimonialsList({ items }: { items: Testimonial[] }) {
+export function TestimonialsList({ items }: { items: PublicTestimonial[] }) {
   const pathname = usePathname();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);

@@ -4,6 +4,7 @@ import {
 } from "@/components/admin/AdminTestimonialsManager";
 import type { TestimonialStatus } from "@/generated/prisma/enums";
 import { formatBerlinDateTime } from "@/lib/events-utils";
+import { normalizeTestimonialLanguage } from "@/lib/public-testimonials";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 
@@ -46,9 +47,12 @@ export default async function AdminTestimonialsPage({
     id: row.id,
     name: row.name,
     email: row.email,
+    affiliation: row.affiliation,
     role: row.role,
     event: row.event,
     city: row.city,
+    country: row.country,
+    language: normalizeTestimonialLanguage(row.language, row.text),
     text: row.text,
     status: row.status,
     sortOrder: row.sortOrder,

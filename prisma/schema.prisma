@@ -61,10 +61,13 @@ enum TestimonialStatus {
 model Testimonial {
   id           String            @id @default(cuid())
   name         String
-  email        String
+  email        String?
+  affiliation  String?
   role         String?
   event        String?
   city         String?
+  country      String?
+  language     String            @default("en")
   text         String
   consentGiven Boolean
   status       TestimonialStatus @default(PENDING)

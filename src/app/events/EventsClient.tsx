@@ -35,6 +35,7 @@ interface EventsClientProps {
   when: PublicEventsWhen;
   type?: EventType;
   hasPastEvents?: boolean;
+  loadError?: boolean;
 }
 
 export default function EventsClient({
@@ -42,6 +43,7 @@ export default function EventsClient({
   when,
   type,
   hasPastEvents = false,
+  loadError = false,
 }: EventsClientProps) {
   const router = useRouter();
   const [featured, ...restUpcoming] = when === "upcoming" ? events : [];
@@ -129,7 +131,12 @@ export default function EventsClient({
                 />
                 {filterControls}
               </div>
-              {events.length === 0 ? (
+              {loadError ? (
+                <EmptyState
+                  title="Events are temporarily unavailable."
+                  description="Please refresh the page in a moment or get in touch with us directly."
+                />
+              ) : events.length === 0 ? (
                 hasPastEvents ? (
                   <EmptyState
                     title="No upcoming events right now. Have a look at our past performances."
@@ -183,7 +190,12 @@ export default function EventsClient({
               />
               {filterControls}
             </div>
-            {events.length === 0 ? (
+            {loadError ? (
+              <EmptyState
+                title="Past events are temporarily unavailable."
+                description="Please refresh the page in a moment."
+              />
+            ) : events.length === 0 ? (
               <EmptyState
                 title="No past dates listed."
                 description="Previous performances will appear here."

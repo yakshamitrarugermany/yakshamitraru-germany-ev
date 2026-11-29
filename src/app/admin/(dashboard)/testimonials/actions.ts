@@ -1,16 +1,12 @@
 "use server";
 
+import { TESTIMONIAL_ROLES } from "@/app/testimonials/schema";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { TESTIMONIAL_LANGUAGES } from "@/lib/testimonials-types";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-
-const updateTestimonialNameSchema = z
-  .string()
-  .trim()
-  .min(2, "Name must be at least 2 characters.")
-  .max(100, "Name must be 100 characters or fewer.");
 
 export type TestimonialAdminActionResult =
   | { success: true }
@@ -20,6 +16,35 @@ export type MoveTestimonialActionResult =
   | { success: true; newPosition: number; total: number }
   | { success: false; error: string };
 
+export interface UpdateTestimonialDetailsInput {
+  name: string;
+  affiliation: string;
+  city: string;
+  country: string;
+  language: string;
+  role: string;
+}
+
+const updateTestimonialDetailsSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters.")
+    .max(100, "Name must be 100 characters or fewer."),
+  affiliation: z
+    .string()
+    .trim()
+    .max(150, "Affiliation must be 150 characters or fewer."),
+  city: z.string().trim().max(80, "City must be 80 characters or fewer."),
+  country: z.string().trim().max(80, "Country must be 80 characters or fewer."),
+  language: z.enum(TESTIMONIAL_LANGUAGES, {
+    message: "Please select a valid language.",
+  }),
+  role: z.enum(TESTIMONIAL_ROLES, {
+    message: "Please select a valid role.",
+  }),
+});
+
 async function requireAdminSession() {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -28,6 +53,12 @@ async function requireAdminSession() {
     return null;
   }
   return session;
+}
+
+function revalidateTestimonialPaths() {
+  revalidatePath("/");
+  revalidatePath("/testimonials");
+  revalidatePath("/admin/testimonials");
 }
 
 export async function approveTestimonialAction(
@@ -79,8 +110,7 @@ export async function approveTestimonialAction(
       return { success: false, error: "Review not found." };
     }
 
-    revalidatePath("/testimonials");
-    revalidatePath("/admin/testimonials");
+    revalidateTestimonialPaths();
 
     return { success: true };
   } catch (err) {
@@ -124,8 +154,7 @@ export async function rejectTestimonialAction(
       },
     });
 
-    revalidatePath("/testimonials");
-    revalidatePath("/admin/testimonials");
+    revalidateTestimonialPaths();
 
     return { success: true };
   } catch (err) {
@@ -205,8 +234,7 @@ export async function moveTestimonialAction(
       return { success: false, error: "Approved review not found." };
     }
 
-    revalidatePath("/testimonials");
-    revalidatePath("/admin/testimonials");
+    revalidateTestimonialPaths();
 
     return {
       success: true,
@@ -224,9 +252,9 @@ export async function moveTestimonialAction(
   }
 }
 
-export async function updateTestimonialNameAction(
+export async function updateTestimonialDetailsAction(
   testimonialId: string,
-  rawName: string,
+  rawInput: UpdateTestimonialDetailsInput,
 ): Promise<TestimonialAdminActionResult> {
   const session = await requireAdminSession();
   if (!session) {
@@ -237,13 +265,15 @@ export async function updateTestimonialNameAction(
     return { success: false, error: "Invalid review ID." };
   }
 
-  const parsed = updateTestimonialNameSchema.safeParse(rawName);
+  const parsed = updateTestimonialDetailsSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
       success: false,
-      error: parsed.error.issues[0]?.message || "Please enter a valid name.",
+      error: parsed.error.issues[0]?.message || "Please check the fields.",
     };
   }
+
+  const data = parsed.data;
 
   try {
     const existing = await prisma.testimonial.findUnique({
@@ -255,22 +285,29 @@ export async function updateTestimonialNameAction(
       return { success: false, error: "Review not found." };
     }
 
+    // Explicitly update metadata only — never allow modifying review text
     await prisma.testimonial.update({
       where: { id: testimonialId },
-      data: { name: parsed.data },
+      data: {
+        name: data.name,
+        affiliation: data.affiliation || null,
+        city: data.city || null,
+        country: data.country || null,
+        language: data.language,
+        role: data.role,
+      },
     });
 
-    revalidatePath("/testimonials");
-    revalidatePath("/admin/testimonials");
+    revalidateTestimonialPaths();
 
     return { success: true };
   } catch (err) {
-    console.error("[admin/testimonials] Failed to update testimonial name.", {
+    console.error("[admin/testimonials] Failed to update testimonial details.", {
       errorName: err instanceof Error ? err.name : "UnknownError",
     });
     return {
       success: false,
-      error: "Could not update the name right now. Please try again.",
+      error: "Could not update the review details right now. Please try again.",
     };
   }
 }
@@ -301,8 +338,7 @@ export async function deleteTestimonialAction(
       where: { id: testimonialId },
     });
 
-    revalidatePath("/testimonials");
-    revalidatePath("/admin/testimonials");
+    revalidateTestimonialPaths();
 
     return { success: true };
   } catch (err) {
