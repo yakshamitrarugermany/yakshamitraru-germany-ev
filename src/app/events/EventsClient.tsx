@@ -12,14 +12,36 @@ import {
 } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
 import type { EventType } from "@/generated/prisma/enums";
-import { EVENT_TYPE_LABELS, EVENT_TYPE_VALUES } from "@/lib/events-utils";
+import {
+  EVENT_TYPE_LABELS,
+  EVENT_TYPE_VALUES,
+  formatEventCardArtistsSummary,
+} from "@/lib/events-utils";
 import type { PublicEventItem, PublicEventsWhen } from "@/lib/public-events";
 import { ArrowUpRight, Calendar, Filter, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-const WHEN_OPTIONS = ["Upcoming", "Past"] as const;
+const WHEN_OPTIONS = ["All events", "Upcoming", "Past"] as const;
+const WHEN_LABEL_TO_VALUE: Record<
+  (typeof WHEN_OPTIONS)[number],
+  PublicEventsWhen
+> = {
+  "All events": "all",
+  Upcoming: "upcoming",
+  Past: "past",
+};
+const WHEN_VALUE_TO_LABEL: Record<
+  PublicEventsWhen,
+  (typeof WHEN_OPTIONS)[number]
+> = {
+  all: "All events",
+  upcoming: "Upcoming",
+  past: "Past",
+};
+
+const PAST_EVENTS_STEP = 12;
 const ALL_TYPES_LABEL = "All types";
 const TYPE_OPTIONS = [
   ALL_TYPES_LABEL,
@@ -31,39 +53,59 @@ const LABEL_TO_EVENT_TYPE = Object.fromEntries(
 ) as Record<string, EventType>;
 
 interface EventsClientProps {
-  events: PublicEventItem[];
+  upcomingEvents: PublicEventItem[];
+  pastEvents: PublicEventItem[];
+  totalPastCount: number;
+  pastLimit: number;
   when: PublicEventsWhen;
   type?: EventType;
-  hasPastEvents?: boolean;
   loadError?: boolean;
 }
 
 export default function EventsClient({
-  events,
+  upcomingEvents,
+  pastEvents,
+  totalPastCount,
+  pastLimit,
   when,
   type,
-  hasPastEvents = false,
   loadError = false,
 }: EventsClientProps) {
   const router = useRouter();
-  const [featured, ...restUpcoming] = when === "upcoming" ? events : [];
+  const showUpcoming = when === "all" || when === "upcoming";
+  const showPast = when === "all" || when === "past";
+  const [featured, ...restUpcoming] = showUpcoming ? upcomingEvents : [];
 
-  const whenLabel = when === "past" ? "Past" : "Upcoming";
+  const whenLabel = WHEN_VALUE_TO_LABEL[when];
   const typeLabel = type ? EVENT_TYPE_LABELS[type] : ALL_TYPES_LABEL;
 
-  function updateFilters(nextWhen: PublicEventsWhen, nextType?: EventType) {
+  function buildEventsHref(
+    nextWhen: PublicEventsWhen,
+    nextType?: EventType,
+    nextPastLimit?: number,
+  ) {
     const params = new URLSearchParams();
-    if (nextWhen === "past") {
-      params.set("when", "past");
-    } else {
-      params.set("when", "upcoming");
-    }
+    params.set("when", nextWhen);
     if (nextType) {
       params.set("type", nextType);
     }
+    if (nextPastLimit && nextPastLimit > PAST_EVENTS_STEP) {
+      params.set("past", String(nextPastLimit));
+    }
     const qs = params.toString();
-    router.push(qs ? `/events?${qs}` : "/events", { scroll: false });
+    return qs ? `/events?${qs}` : "/events";
   }
+
+  function updateFilters(nextWhen: PublicEventsWhen, nextType?: EventType) {
+    router.push(buildEventsHref(nextWhen, nextType), { scroll: false });
+  }
+
+  const hasMorePast = pastEvents.length < totalPastCount;
+  const showMorePastHref = buildEventsHref(
+    when,
+    type,
+    pastLimit + PAST_EVENTS_STEP,
+  );
 
   const filterControls = (
     <div className="flex flex-wrap items-center gap-3">
@@ -74,7 +116,10 @@ export default function EventsClient({
         value={whenLabel}
         options={WHEN_OPTIONS}
         onChange={(label) => {
-          updateFilters(label === "Past" ? "past" : "upcoming", type);
+          const nextWhen =
+            WHEN_LABEL_TO_VALUE[label as (typeof WHEN_OPTIONS)[number]] ??
+            "all";
+          updateFilters(nextWhen, type);
         }}
       />
       <FilterSelect
@@ -116,99 +161,120 @@ export default function EventsClient({
           </div>
         </section>
 
-        {when === "upcoming" ? (
-          <>
-            <Section tone="cream" id="upcoming">
-              <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12 md:mb-16">
-                <SectionHeader
-                  eyebrow="Upcoming"
-                  title={
-                    <>
-                      Season <span className="italic">2026</span>
-                    </>
-                  }
-                  lede="Programmed with theatres, museums and festival partners across Europe."
-                />
-                {filterControls}
-              </div>
-              {loadError ? (
-                <EmptyState
-                  title="Events are temporarily unavailable."
-                  description="Please refresh the page in a moment or get in touch with us directly."
-                />
-              ) : events.length === 0 ? (
-                hasPastEvents ? (
-                  <EmptyState
-                    title="No upcoming events right now. Have a look at our past performances."
-                    action={
-                      <Button asChild variant="forest" size="lg">
-                        <Link href="/events?when=past">
-                          View past performances
-                        </Link>
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <EmptyState title="Events will be announced soon." />
-                )
-              ) : (
-                <>
-                  {featured && <FeaturedEvent event={featured} />}
-                  {restUpcoming.length > 0 && (
-                    <div className="mt-12 md:mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-                      {restUpcoming.map((e) => (
-                        <EventCard
-                          key={e.slug}
-                          href={`/events/${e.slug}`}
-                          title={e.title}
-                          date={e.date}
-                          city={e.location}
-                          venue={e.organizer || undefined}
-                          image={e.image}
-                          status={e.status}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </Section>
+        {showUpcoming && (
+          <Section tone="cream" id="upcoming">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12 md:mb-16">
+              <SectionHeader
+                eyebrow="Upcoming"
+                title={
+                  <>
+                    Upcoming <span className="italic">events</span>
+                  </>
+                }
+                lede="Programmed with theatres, universities and festival partners across Europe."
+              />
+              {filterControls}
+            </div>
+            {loadError ? (
+              <EmptyState
+                title="Events are temporarily unavailable."
+                description="Please refresh the page in a moment or get in touch with us directly."
+              />
+            ) : upcomingEvents.length === 0 ? (
+              <EmptyState
+                title={
+                  type
+                    ? `No upcoming ${EVENT_TYPE_LABELS[type].toLowerCase()} events right now.`
+                    : "No upcoming events right now."
+                }
+                description={
+                  when === "upcoming"
+                    ? "New dates will be announced soon, or browse our past performances."
+                    : "New dates will be announced soon."
+                }
+                action={
+                  <Button asChild variant="forest" size="lg">
+                    <Link href="/contact#booking">Host in your city</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                {featured && <FeaturedEvent event={featured} />}
+                {restUpcoming.length > 0 && (
+                  <div className="mt-12 md:mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+                    {restUpcoming.map((e) => (
+                      <EventCard
+                        key={e.slug}
+                        href={`/events/${e.slug}`}
+                        title={e.title}
+                        yakshaganaTitle={e.yakshaganaTitle}
+                        date={e.date}
+                        city={e.location}
+                        venue={e.organizer || undefined}
+                        image={e.image}
+                        status={e.status}
+                        artists={e.artists}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </Section>
+        )}
 
-            <TourMap events={events} />
-          </>
-        ) : (
+        {showPast && (
           <Section tone="muted" id="past">
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12 md:mb-16">
               <SectionHeader
                 eyebrow="Archive"
                 title={
                   <>
-                    Past <span className="italic">productions</span>
+                    Past <span className="italic">events</span>
                   </>
                 }
                 lede="A record of previous tours — from chamber sets in museums to full productions on European main stages."
               />
-              {filterControls}
+              {!showUpcoming && filterControls}
             </div>
             {loadError ? (
               <EmptyState
                 title="Past events are temporarily unavailable."
                 description="Please refresh the page in a moment."
               />
-            ) : events.length === 0 ? (
+            ) : pastEvents.length === 0 ? (
               <EmptyState
-                title="No past dates listed."
+                title={
+                  type
+                    ? `No past ${EVENT_TYPE_LABELS[type].toLowerCase()} events listed.`
+                    : "No past events listed."
+                }
                 description="Previous performances will appear here."
               />
             ) : (
-              <ol className="divide-y divide-forest-deep/10 border-y border-forest-deep/10">
-                {events.map((e) => (
-                  <PastRow key={e.slug} event={e} />
-                ))}
-              </ol>
+              <>
+                <ol className="divide-y divide-forest-deep/10 border-y border-forest-deep/10">
+                  {pastEvents.map((e) => (
+                    <PastRow key={e.slug} event={e} />
+                  ))}
+                </ol>
+                {hasMorePast && (
+                  <div className="mt-10 flex justify-center">
+                    <Button asChild variant="outline-ink" size="lg">
+                      <Link href={showMorePastHref} scroll={false}>
+                        Show more
+                      </Link>
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </Section>
         )}
+
+        {showUpcoming && <TourMap events={upcomingEvents} />}
+
         <SectionSeparator />
       </main>
     </>
@@ -234,16 +300,24 @@ function EventsHero() {
 }
 
 function FeaturedEvent({ event }: { event: PublicEventItem }) {
+  const primaryHeading = event.yakshaganaTitle || event.title;
+  const secondaryHeading = event.yakshaganaTitle ? event.title : null;
+  const artistsSummary = formatEventCardArtistsSummary(event.artists);
+  const artistsLabel =
+    event.status === "upcoming"
+      ? "Artists performing"
+      : "Artists who performed";
+
   return (
     <article className="group grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 items-stretch">
-      <div className="lg:col-span-7 relative overflow-hidden rounded-3xl bg-forest-deep media-zoom">
+      <Link
+        href={`/events/${event.slug}`}
+        aria-hidden="true"
+        tabIndex={-1}
+        className="lg:col-span-7 block relative overflow-hidden rounded-3xl bg-forest-deep media-zoom"
+      >
         <div className="relative aspect-16/11 lg:aspect-4/3">
-          <Image
-            src={event.image}
-            alt={event.title}
-            fill
-            className="object-cover"
-          />
+          <Image src={event.image} alt="" fill className="object-cover" />
         </div>
         <div
           aria-hidden
@@ -271,7 +345,7 @@ function FeaturedEvent({ event }: { event: PublicEventItem }) {
             <div className="eyebrow text-saffron">{event.date}</div>
           </div>
         </div>
-      </div>
+      </Link>
       <div className="lg:col-span-5 flex flex-col justify-center">
         {event.organizer && (
           <div className="eyebrow text-crimson">{event.organizer}</div>
@@ -281,27 +355,55 @@ function FeaturedEvent({ event }: { event: PublicEventItem }) {
           className="hover:opacity-80 transition-opacity"
         >
           <h3 className="mt-4 font-serif text-4xl md:text-5xl leading-[1.05] text-forest-deep text-balance">
-            {event.title}
+            {primaryHeading}
           </h3>
         </Link>
-        {event.yakshaganaTitle && (
-          <p className="mt-3 font-serif italic text-xl text-forest-deep/75">
-            {event.yakshaganaTitle}
+        {secondaryHeading && (
+          <p className="mt-3 font-serif text-xl text-forest-deep/75">
+            {secondaryHeading}
           </p>
         )}
         <div className="mt-6 flex items-center gap-2 text-forest-deep/70">
           <MapPin className="h-4 w-4 text-saffron shrink-0" />
           <span className="font-serif text-lg">{event.location}</span>
         </div>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Button asChild variant="forest" size="lg">
-            <Link href="/contact#booking">
-              Reserve seats <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline-ink" size="lg">
-            <Link href="#map">See tour map</Link>
-          </Button>
+        {artistsSummary && (
+          <p className="mt-4 text-sm text-forest-deep/70">
+            <span className="font-medium text-forest-deep">
+              {artistsLabel}:
+            </span>{" "}
+            {artistsSummary}
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          {event.status === "upcoming" ? (
+            <>
+              {event.reservationUrl && (
+                <Button asChild variant="forest" size="lg">
+                  <a
+                    href={event.reservationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Reserve seats <ArrowUpRight className="h-4 w-4" />
+                  </a>
+                </Button>
+              )}
+              <Button
+                asChild
+                variant={event.reservationUrl ? "outline-ink" : "forest"}
+                size="lg"
+              >
+                <Link href={`/contact?event=${encodeURIComponent(event.slug)}`}>
+                  Enquire
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <Button asChild variant="forest" size="lg">
+              <Link href="/contact">Host a performance like this</Link>
+            </Button>
+          )}
         </div>
       </div>
     </article>
@@ -309,10 +411,16 @@ function FeaturedEvent({ event }: { event: PublicEventItem }) {
 }
 
 function PastRow({ event }: { event: PublicEventItem }) {
+  const primaryHeading = event.yakshaganaTitle || event.title;
+  const secondaryHeading = event.yakshaganaTitle ? event.title : null;
+  const artistsSummary = formatEventCardArtistsSummary(event.artists);
+
   return (
     <li className="group grid grid-cols-1 md:grid-cols-[auto_1fr_1fr_auto] items-center gap-4 md:gap-8 py-5 md:py-7">
       <Link
         href={`/events/${event.slug}`}
+        aria-hidden="true"
+        tabIndex={-1}
         className="relative hidden md:block h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-forest-deep/10"
       >
         <Image
@@ -328,12 +436,20 @@ function PastRow({ event }: { event: PublicEventItem }) {
         </div>
         <Link href={`/events/${event.slug}`}>
           <div className="mt-1 font-serif text-xl md:text-2xl text-forest-deep hover:text-saffron leading-tight truncate transition-colors">
-            {event.title}
+            {primaryHeading}
           </div>
         </Link>
-        {event.yakshaganaTitle && (
-          <div className="font-serif italic text-sm text-forest-deep/65 truncate mt-0.5">
-            {event.yakshaganaTitle}
+        {secondaryHeading && (
+          <div className="font-serif text-sm text-forest-deep/65 truncate mt-0.5">
+            {secondaryHeading}
+          </div>
+        )}
+        {artistsSummary && (
+          <div className="text-xs text-forest-deep/60 mt-1 truncate">
+            <span className="font-medium text-forest-deep/75">
+              Artists who performed:
+            </span>{" "}
+            {artistsSummary}
           </div>
         )}
         <div className="md:hidden text-xs text-forest-deep/60 mt-1">

@@ -143,31 +143,44 @@ model Verification {
 }
 
 model Event {
-  id                 String     @id @default(cuid())
+  id                 String        @id @default(cuid())
   title              String
   yakshaganaTitle    String?
   organisedBy        String?
-  artists            String[]   @default([])
-  slug               String     @unique
+  artists            EventArtist[]
+  slug               String        @unique
   description        String
-  eventType          EventType  @default(PERFORMANCE)
-  startDate          DateTime   @db.Date
+  eventType          EventType     @default(PERFORMANCE)
+  startDate          DateTime      @db.Date
   venueName          String?
   address            String?
   city               String?
-  country            String     @default("Germany")
-  bookingRequired    Boolean    @default(false)
-  status             PostStatus @default(DRAFT)
+  country            String        @default("Germany")
+  bookingRequired    Boolean       @default(false)
+  reservationUrl     String?
+  timeText           String?
+  status             PostStatus    @default(DRAFT)
   coverImageUrl      String?
   coverImagePublicId String?
   createdById        String
-  createdBy          User       @relation(fields: [createdById], references: [id])
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  createdBy          User          @relation(fields: [createdById], references: [id])
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
   media              Media[]
   inquiries          Inquiry[]
 
   @@index([status, startDate])
+}
+
+model EventArtist {
+  id        String  @id @default(cuid())
+  eventId   String
+  event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  sortOrder Int     @default(0)
+
+  @@index([eventId, sortOrder])
 }
 
 model Media {

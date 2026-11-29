@@ -1,8 +1,8 @@
 import heroAsset from "@/assets/hero.jpg.asset.json";
 import {
-  getPublicEvents,
-  hasPublicPastEvents,
+  getPublicEventsPageData,
   parseEventTypeParam,
+  parsePastLimitParam,
   parseWhenParam,
 } from "@/lib/public-events";
 import type { Metadata } from "next";
@@ -31,24 +31,25 @@ export default async function EventsPage({
   searchParams: Promise<{
     when?: string | string[];
     type?: string | string[];
+    past?: string | string[];
   }>;
 }) {
   const resolvedSearchParams = await searchParams;
   const when = parseWhenParam(resolvedSearchParams.when);
   const type = parseEventTypeParam(resolvedSearchParams.type);
+  const pastLimit = parsePastLimitParam(resolvedSearchParams.past);
 
-  const { events, error } = await getPublicEvents({ when, type });
-  const hasPastEvents =
-    !error && when === "upcoming" && events.length === 0
-      ? await hasPublicPastEvents()
-      : false;
+  const { upcomingEvents, pastEvents, totalPastCount, error } =
+    await getPublicEventsPageData({ when, type, pastLimit });
 
   return (
     <EventsClient
-      events={events}
+      upcomingEvents={upcomingEvents}
+      pastEvents={pastEvents}
+      totalPastCount={totalPastCount}
+      pastLimit={pastLimit}
       when={when}
       type={type}
-      hasPastEvents={hasPastEvents}
       loadError={error}
     />
   );

@@ -1,12 +1,34 @@
 import {
   EVENT_TYPE_VALUES,
+  isValidHttpUrl,
   MAX_EVENT_ARTIST_NAME_LENGTH,
+  MAX_EVENT_ARTIST_ROLE_LENGTH,
   MAX_EVENT_ARTISTS,
+  MAX_EVENT_RESERVATION_URL_LENGTH,
+  MAX_EVENT_TIME_TEXT_LENGTH,
   parseCalendarDateToUtcDate,
   POST_STATUS_VALUES,
   SLUG_REGEX,
 } from "@/lib/events-utils";
 import { z } from "zod";
+
+export const eventArtistSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Artist name is required")
+    .max(
+      MAX_EVENT_ARTIST_NAME_LENGTH,
+      `Artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters`,
+    ),
+  role: z
+    .string()
+    .trim()
+    .max(
+      MAX_EVENT_ARTIST_ROLE_LENGTH,
+      `Role must be at most ${MAX_EVENT_ARTIST_ROLE_LENGTH} characters`,
+    ),
+});
 
 export const eventFormSchema = z.object({
   title: z
@@ -23,16 +45,7 @@ export const eventFormSchema = z.object({
     .trim()
     .max(160, "Organised by must be at most 160 characters"),
   artists: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1, "Artist name cannot be empty")
-        .max(
-          MAX_EVENT_ARTIST_NAME_LENGTH,
-          `Each artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters`,
-        ),
-    )
+    .array(eventArtistSchema)
     .max(MAX_EVENT_ARTISTS, `You can add at most ${MAX_EVENT_ARTISTS} artists`),
   slug: z
     .string()
@@ -57,6 +70,24 @@ export const eventFormSchema = z.object({
     .refine(
       (val) => parseCalendarDateToUtcDate(val) !== null,
       "Please enter a valid event date",
+    ),
+  timeText: z
+    .string()
+    .trim()
+    .max(
+      MAX_EVENT_TIME_TEXT_LENGTH,
+      `Time must be at most ${MAX_EVENT_TIME_TEXT_LENGTH} characters`,
+    ),
+  reservationUrl: z
+    .string()
+    .trim()
+    .max(
+      MAX_EVENT_RESERVATION_URL_LENGTH,
+      `Reserve seats link must be at most ${MAX_EVENT_RESERVATION_URL_LENGTH} characters`,
+    )
+    .refine(
+      (val) => val === "" || isValidHttpUrl(val),
+      "Please enter a valid http:// or https:// URL",
     ),
   venueName: z
     .string()

@@ -152,14 +152,16 @@ export function Testimonials({ items }: { items: PublicTestimonial[] }) {
             </>
           }
         />
-        <Button
-          asChild
-          variant="forest"
-          size="pill"
-          className="self-start md:self-end"
-        >
-          <Link href="/testimonials">View All Testimonials</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3 self-start md:self-end shrink-0">
+          <Button asChild variant="forest" size="pill">
+            <Link href="/testimonials">View all testimonials</Link>
+          </Button>
+          <Button asChild variant="outline-ink" size="pill">
+            <Link href="/testimonials#share-your-experience">
+              Share your experience
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {visibleTestimonials.length === 0 ? (
