@@ -144,6 +144,7 @@ export async function createEventAction(
       select: { id: true, slug: true },
     });
 
+    revalidatePath("/");
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${created.slug}`);
@@ -251,6 +252,7 @@ export async function updateEventAction(
       select: { id: true, slug: true },
     });
 
+    revalidatePath("/");
     revalidatePath("/admin/events");
     revalidatePath(`/admin/events/${eventId}/edit`);
     revalidatePath("/events");
@@ -305,6 +307,7 @@ export async function deleteEventAction(
       where: { id: eventId },
     });
 
+    revalidatePath("/");
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${existing.slug}`);

@@ -82,6 +82,8 @@ export async function submitTestimonialAction(
       };
     }
 
+    const detectedLanguage = /[\u0C80-\u0CFF]/.test(data.text) ? "kn" : "en";
+
     // Always insert with status PENDING — never set APPROVED from the form
     await prisma.testimonial.create({
       data: {
@@ -90,6 +92,7 @@ export async function submitTestimonialAction(
         role: data.role,
         event: data.event,
         city: data.city,
+        language: detectedLanguage,
         text: data.text,
         consentGiven: true,
         status: "PENDING",

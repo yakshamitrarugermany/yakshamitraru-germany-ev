@@ -1,4 +1,3 @@
-import { EVENTS as STATIC_EVENTS, type EventItem } from "@/data/events";
 import type { Event as PrismaEvent } from "@/generated/prisma/client";
 import type { EventType } from "@/generated/prisma/enums";
 import {
@@ -11,10 +10,31 @@ import { prisma } from "@/lib/prisma";
 
 export type PublicEventsWhen = "upcoming" | "past";
 
-export interface PublicEventItem extends EventItem {
+export interface PublicEventItem {
+  slug: string;
+  organizer: string;
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  iso: string;
+  city: string;
+  country: string;
+  image: string;
+  status: "upcoming" | "past";
   yakshaganaTitle?: string | null;
   organisedBy?: string | null;
   artists?: string[];
+}
+
+export interface PublicEventsResult {
+  events: PublicEventItem[];
+  error: boolean;
+}
+
+export interface NextPerformanceResult {
+  event: PublicEventItem | null;
+  error: boolean;
 }
 
 const DEFAULT_EVENT_IMAGE = "/images/events/event1.jpg";
@@ -49,46 +69,8 @@ function getPrismaErrorCode(err: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
-function isDatabaseUnreachableError(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const code = getPrismaErrorCode(err);
-  if (/^P10\d\d$/.test(code)) return true;
-  if (
-    [
-      "ECONNREFUSED",
-      "ENOTFOUND",
-      "ETIMEDOUT",
-      "EHOSTUNREACH",
-      "ECONNRESET",
-      "EAI_AGAIN",
-    ].includes(code)
-  ) {
-    return true;
-  }
-
-  const e = err as {
-    name?: string;
-    message?: string;
-    meta?: { driverAdapterError?: { name?: string; message?: string } };
-  };
-  const combined = `${e.name ?? ""} ${e.message ?? ""} ${e.meta?.driverAdapterError?.name ?? ""} ${e.meta?.driverAdapterError?.message ?? ""}`;
-  return /DatabaseNotReachable|Can't reach database server|Connection terminated|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|PrismaClientInitializationError/i.test(
-    combined,
-  );
-}
-
-function mapStaticEvent(item: EventItem): PublicEventItem {
-  return {
-    ...item,
-    time: "",
-    yakshaganaTitle: null,
-    organisedBy: item.organizer?.trim() || null,
-    artists: [],
-  };
-}
-
 export function mapDbEventToEventItem(
-  event: Pick<
+  row: Pick<
     PrismaEvent,
     | "slug"
     | "title"
@@ -105,55 +87,38 @@ export function mapDbEventToEventItem(
   >,
   todayBerlinDate: Date = getBerlinTodayCalendarDate(),
 ): PublicEventItem {
-  const country = event.country?.trim() || "Germany";
-  const venueName = event.venueName?.trim() || "";
-  const organisedBy = event.organisedBy?.trim() || null;
-  const yakshaganaTitle = event.yakshaganaTitle?.trim() || null;
-  const organizer = organisedBy || venueName || "";
+  const locationParts = [
+    row.venueName?.trim(),
+    row.address?.trim(),
+    row.city?.trim(),
+    row.country?.trim(),
+  ].filter(Boolean);
 
-  const locationParts = [event.address, event.city, country]
-    .map((p) => p?.trim())
-    .filter((p): p is string => Boolean(p));
-  const location = locationParts.join(", ") || venueName || country;
-  const coverImage = event.coverImageUrl?.trim();
+  const city = row.city?.trim() || row.venueName?.trim() || "";
+  const country = row.country?.trim() || "Germany";
+  const location =
+    locationParts.join(", ") || [city, country].filter(Boolean).join(", ");
+
+  const isUpcoming = row.startDate.getTime() >= todayBerlinDate.getTime();
+  const organisedBy = row.organisedBy?.trim() || null;
+  const yakshaganaTitle = row.yakshaganaTitle?.trim() || null;
 
   return {
-    slug: event.slug,
-    organizer,
-    title: event.title,
+    slug: row.slug,
+    organizer: organisedBy || "",
+    title: row.title,
     yakshaganaTitle,
     organisedBy,
-    artists: (event.artists ?? []).map((a) => a.trim()).filter(Boolean),
-    date: formatCalendarDatePublic(event.startDate),
+    artists: Array.isArray(row.artists) ? row.artists : [],
+    date: formatCalendarDatePublic(row.startDate),
     time: "",
     location,
-    iso: formatCalendarDateIso(event.startDate),
-    city: event.city?.trim() || country,
+    iso: formatCalendarDateIso(row.startDate),
+    city,
     country,
-    image: coverImage || DEFAULT_EVENT_IMAGE,
-    status:
-      event.startDate.getTime() >= todayBerlinDate.getTime()
-        ? "upcoming"
-        : "past",
+    image: row.coverImageUrl?.trim() || DEFAULT_EVENT_IMAGE,
+    status: isUpcoming ? "upcoming" : "past",
   };
-}
-
-function getStaticFallbackEvents(
-  when: PublicEventsWhen,
-  type?: EventType,
-): PublicEventItem[] {
-  // Static fallback items are all performances
-  if (type && type !== "PERFORMANCE") {
-    return [];
-  }
-  const filtered = STATIC_EVENTS.filter((e) => e.status === when).map(
-    mapStaticEvent,
-  );
-  return filtered.sort((a, b) =>
-    when === "upcoming"
-      ? a.iso.localeCompare(b.iso)
-      : b.iso.localeCompare(a.iso),
-  );
 }
 
 const PUBLIC_EVENT_SELECT = {
@@ -174,14 +139,14 @@ const PUBLIC_EVENT_SELECT = {
 export async function getPublicEvents(options: {
   when: PublicEventsWhen;
   type?: EventType;
-}): Promise<PublicEventItem[]> {
+}): Promise<PublicEventsResult> {
   const { when, type } = options;
 
   if (!process.env.DATABASE_URL?.trim()) {
     console.error(
-      "[public-events] DATABASE_URL is not configured; falling back to static events.",
+      "[public-events] DATABASE_URL is not configured; cannot load events.",
     );
-    return getStaticFallbackEvents(when, type);
+    return { events: [], error: true };
   }
 
   try {
@@ -195,28 +160,65 @@ export async function getPublicEvents(options: {
             : { lt: todayBerlinDate },
         ...(type ? { eventType: type } : {}),
       },
-      orderBy: {
-        startDate: when === "upcoming" ? "asc" : "desc",
-      },
+      orderBy: [
+        { startDate: when === "upcoming" ? "asc" : "desc" },
+        { createdAt: "asc" },
+      ],
       select: PUBLIC_EVENT_SELECT,
     });
 
-    return rows.map((row) => mapDbEventToEventItem(row, todayBerlinDate));
+    return {
+      events: rows.map((row) => mapDbEventToEventItem(row, todayBerlinDate)),
+      error: false,
+    };
   } catch (err) {
     console.error("[public-events] Failed to load events from database:", {
       code: getPrismaErrorCode(err) || undefined,
       message: sanitizeDbErrorMessage(err),
     });
-    if (isDatabaseUnreachableError(err)) {
-      return getStaticFallbackEvents(when, type);
-    }
-    throw err;
+    return { events: [], error: true };
+  }
+}
+
+export async function getNextPublicPerformance(): Promise<NextPerformanceResult> {
+  if (!process.env.DATABASE_URL?.trim()) {
+    console.error(
+      "[public-events] DATABASE_URL is not configured; cannot load next performance.",
+    );
+    return { event: null, error: true };
+  }
+
+  try {
+    const todayBerlinDate = getBerlinTodayCalendarDate();
+    const row = await prisma.event.findFirst({
+      where: {
+        status: "PUBLISHED",
+        eventType: "PERFORMANCE",
+        startDate: { gte: todayBerlinDate },
+      },
+      orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+      select: PUBLIC_EVENT_SELECT,
+    });
+
+    return {
+      event: row ? mapDbEventToEventItem(row, todayBerlinDate) : null,
+      error: false,
+    };
+  } catch (err) {
+    console.error(
+      "[public-events] Failed to load next performance from database:",
+      {
+        code: getPrismaErrorCode(err) || undefined,
+        message: sanitizeDbErrorMessage(err),
+      },
+    );
+    return { event: null, error: true };
   }
 }
 
 export async function hasPublicPastEvents(): Promise<boolean> {
   if (!process.env.DATABASE_URL?.trim()) {
-    return STATIC_EVENTS.some((e) => e.status === "past");
+    return false;
   }
 
   try {
@@ -233,10 +235,7 @@ export async function hasPublicPastEvents(): Promise<boolean> {
       code: getPrismaErrorCode(err) || undefined,
       message: sanitizeDbErrorMessage(err),
     });
-    if (isDatabaseUnreachableError(err)) {
-      return STATIC_EVENTS.some((e) => e.status === "past");
-    }
-    throw err;
+    return false;
   }
 }
 
@@ -245,10 +244,9 @@ export async function getPublicEventBySlug(
 ): Promise<PublicEventItem | null> {
   if (!process.env.DATABASE_URL?.trim()) {
     console.error(
-      "[public-events] DATABASE_URL is not configured; falling back to static event detail.",
+      "[public-events] DATABASE_URL is not configured; cannot load event detail.",
     );
-    const staticMatch = STATIC_EVENTS.find((item) => item.slug === slug);
-    return staticMatch ? mapStaticEvent(staticMatch) : null;
+    return null;
   }
 
   try {
@@ -267,10 +265,6 @@ export async function getPublicEventBySlug(
       code: getPrismaErrorCode(err) || undefined,
       message: sanitizeDbErrorMessage(err),
     });
-    if (isDatabaseUnreachableError(err)) {
-      const staticMatch = STATIC_EVENTS.find((item) => item.slug === slug);
-      return staticMatch ? mapStaticEvent(staticMatch) : null;
-    }
-    throw err;
+    return null;
   }
 }

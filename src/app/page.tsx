@@ -1,17 +1,19 @@
+import heroAsset from "@/assets/hero.jpg.asset.json";
 import { AboutSection } from "@/components/site/AboutSection";
 import { BookSection } from "@/components/site/BookSection";
 import { EuropeBanner } from "@/components/site/EuropeBanner";
+import { GalleryPreview } from "@/components/site/GalleryPreview";
 import { Hero } from "@/components/site/Hero";
 import { Mission } from "@/components/site/Mission";
-
-import { UpcomingPerformance } from "@/components/site/UpcomingPerformance";
-import type { Metadata } from "next";
-
-import heroAsset from "@/assets/hero.jpg.asset.json";
-import { GalleryPreview } from "@/components/site/GalleryPreview";
 import { Newsletter } from "@/components/site/Newsletter";
 import { SectionSeparator } from "@/components/site/Section";
 import { Testimonials } from "@/components/site/Testimonials";
+import { UpcomingPerformance } from "@/components/site/UpcomingPerformance";
+import { getNextPublicPerformance } from "@/lib/public-events";
+import { getPublicApprovedTestimonials } from "@/lib/public-testimonials";
+import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Yakshamitraru Germany e.V. — Yakshagana across Europe",
@@ -28,21 +30,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [nextPerformance, approvedTestimonials] = await Promise.all([
+    getNextPublicPerformance(),
+    getPublicApprovedTestimonials(),
+  ]);
+
   return (
     <>
       <main>
         <EuropeBanner />
         <Hero />
-        <Testimonials />
-        {/* <UpcomingPerformanceDefault /> */}
+        <Testimonials items={approvedTestimonials.items} />
         <SectionSeparator />
-        <UpcomingPerformance />
+        <UpcomingPerformance event={nextPerformance.event} />
         <SectionSeparator />
         <AboutSection />
         <SectionSeparator />
-        {/* <FeaturedArtists /> */}
-        {/* <SectionSeparator /> */}
         <GalleryPreview />
         <SectionSeparator />
         <Mission />

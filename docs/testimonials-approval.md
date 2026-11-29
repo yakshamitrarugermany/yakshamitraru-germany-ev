@@ -28,9 +28,9 @@ Reviews submitted through the **"Share your experience"** form on `/testimonials
 - On **Pending**, click **Reject** to move a submission to the **Rejected** tab without publishing it.
 - On **Approved**, click **Unpublish** to immediately remove a review from `/testimonials` and move it to the **Rejected** tab (`status = 'REJECTED'`). You can re-approve it later if needed.
 
-### Editing a reviewer's displayed name
+### Editing a reviewer's details
 
-- Click **Edit name** on any review (Pending, Approved, or Rejected) to adjust how the name is shown publicly (2 to 100 characters, trimmed). Changes take effect immediately on `/testimonials`.
+- Click **Edit details** on any review (Pending, Approved, or Rejected) to adjust the reviewer's displayed name (2–100 characters), affiliation (up to 150 characters), role, city, country, and language (`English`, `Deutsch`, `Kannada`). The review text itself cannot be edited. Changes take effect immediately on `/` and `/testimonials`.
 
 ### Permanently deleting a review
 
