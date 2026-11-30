@@ -99,9 +99,9 @@ export default function OurJourneyPage() {
             <strong>Yakshamitraru</strong>.
           </p>
           <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed">
-            After which Apurva Beleyur was invited to Paris, France by the
-            France Kannada Balaga for a Yakshagana Performance. As his friend
-            was not residing in Europe, Apurva Beleyur trained Madhushree
+            After which, in 2021 Apurva Beleyur was invited to Paris, France by
+            the France Kannada Balaga for a Yakshagana Performance. As his
+            friend was not residing in Europe, Apurva Beleyur trained Madhushree
             Devaraj and took Yakshagana to France under the name{" "}
             <strong>Yakshamitraru Germany</strong>,{" "}
             <em className="italic">thereby laying the foundation stone.</em>

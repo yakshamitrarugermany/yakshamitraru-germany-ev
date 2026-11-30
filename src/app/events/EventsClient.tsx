@@ -1,5 +1,6 @@
 "use client";
 
+import { BookSection } from "@/components/site/BookSection";
 import { BrandCard } from "@/components/site/BrandCard";
 import { EmptyState } from "@/components/site/EmptyState";
 import { EventCard } from "@/components/site/EventCard";
@@ -275,6 +276,8 @@ export default function EventsClient({
 
         {showUpcoming && <TourMap events={upcomingEvents} />}
 
+        <SectionSeparator />
+        <BookSection />
         <SectionSeparator />
       </main>
     </>

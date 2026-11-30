@@ -307,7 +307,7 @@ export function EuropeBanner() {
           <span
             ref={slotRef}
             aria-hidden="true"
-            className="europe-banner-country-slot inline-block overflow-hidden whitespace-nowrap text-left leading-5 -mr-[0.2em] transition-[width] duration-300 ease-out motion-reduce:transition-none"
+            className="europe-banner-country-slot inline-block overflow-hidden whitespace-nowrap text-left leading-5 mr-[-0.2em] transition-[width] duration-300 ease-out motion-reduce:transition-none"
           >
             <span
               key={COUNTRIES[countryIndex]}

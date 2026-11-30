@@ -37,10 +37,12 @@ export function UpcomingPerformance({
             />
             <div className="flex flex-wrap items-center gap-3 self-start md:self-end shrink-0">
               <Button asChild variant="forest" size="pill">
-                <Link href="/events">View Events</Link>
+                <Link href="/events">View all events</Link>
               </Button>
               <Button asChild variant="outline-ink" size="pill">
-                <Link href="/contact#booking">Host in your city</Link>
+                <Link href="/contact?topic=hosting#booking">
+                  Host in your city
+                </Link>
               </Button>
             </div>
           </div>
@@ -55,7 +57,8 @@ export function UpcomingPerformance({
   return (
     <section className="relative bg-cream section-sm">
       <div className="relative container-page">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 md:gap-8 mb-10 md:mb-14">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 md:gap-8">
+          {/* <div className="mb-10 md:mb-14"> */}
           <SectionHeader
             eyebrow="Next Performance"
             title={
@@ -65,14 +68,16 @@ export function UpcomingPerformance({
             }
             lede="Join us for an unforgettable evening of traditional dance-theatre under the European sky."
           />
-          <Button
-            asChild
-            variant="forest"
-            size="pill"
-            className="self-start md:self-end shrink-0"
-          >
-            <Link href="/events">View Upcoming Events</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-end shrink-0">
+            <Button asChild variant="forest" size="pill">
+              <Link href="/events">View all events</Link>
+            </Button>
+            <Button asChild variant="outline-ink" size="pill">
+              <Link href="/contact?topic=hosting#booking">
+                Host in your city
+              </Link>
+            </Button>
+          </div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           {/* Large image with floating badges */}
@@ -134,11 +139,11 @@ export function UpcomingPerformance({
             {organizerLabel && (
               <div className="eyebrow text-crimson">{organizerLabel}</div>
             )}
-            <h2 className="mt-3 font-serif text-[clamp(2rem,3.5vw,3rem)] leading-tight text-forest-deep">
+            <h4 className="mt-3 font-serif italic text-[clamp(2rem,3.5vw,3rem)] leading-tight text-forest-deep/80">
               {event.title}
-            </h2>
+            </h4>
             {event.yakshaganaTitle && (
-              <p className="mt-2 font-serif italic text-lg text-forest-deep/80">
+              <p className="mt-2 font-serif text-2xl text-forest-deep">
                 {event.yakshaganaTitle}
               </p>
             )}
@@ -154,17 +159,12 @@ export function UpcomingPerformance({
                 </div>
               )}
             </dl>
-            <div className="mt-10 flex flex-col sm:flex-row gap-3">
-              <Button
-                asChild
-                variant="saffron"
-                size="pill"
-                className="shadow-[0_18px_50px_-15px_color-mix(in_oklab,var(--saffron)_85%,transparent)] hover:-translate-y-0.5 transition-transform"
-              >
-                <Link href={`/events/${event.slug}`}>Reserve seats →</Link>
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <Button asChild variant="forest" size="pill">
+                <Link href="/events">View Details</Link>
               </Button>
               <Button asChild variant="outline-ink" size="pill">
-                <Link href="/contact#booking">Host in your city</Link>
+                <Link href="/contact?topic=hosting#booking">Reserve Seats</Link>
               </Button>
             </div>
           </div>
