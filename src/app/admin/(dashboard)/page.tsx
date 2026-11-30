@@ -147,11 +147,11 @@ export default async function AdminDashboardPage() {
             <Link
               key={card.label}
               href={card.href}
-              className="group rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs transition-colors hover:border-forest-deep/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs transition-colors hover:border-saffron-deep/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="eyebrow text-ink-soft">{card.label}</span>
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-forest-deep transition-colors group-hover:bg-forest-deep group-hover:text-cream">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-forest-deep transition-colors group-hover:bg-saffron group-hover:text-forest-deep">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>

@@ -365,7 +365,7 @@ export function Hero() {
                 >
                   <Link
                     href="/contact"
-                    className="group inline-flex items-center gap-3 rounded-full bg-saffron px-7 py-3.5 text-sm font-medium text-forest-deep transition-all duration-300 shadow-[0_10px_40px_-15px_color-mix(in_oklab,var(--saffron)_80%,transparent)] hover:shadow-[0_22px_60px_-18px_color-mix(in_oklab,var(--saffron)_95%,transparent)] hover:-translate-y-0.5 hover:bg-saffron/95"
+                    className="group inline-flex items-center gap-3 rounded-full bg-saffron px-7 py-3.5 text-sm font-medium text-forest-deep transition-all duration-300 shadow-[0_10px_40px_-15px_color-mix(in_oklab,var(--saffron)_80%,transparent)] hover:shadow-[0_22px_60px_-18px_color-mix(in_oklab,var(--saffron)_95%,transparent)] hover:-translate-y-0.5 hover:bg-saffron/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-[#2a060b]"
                   >
                     Contact Us
                     <span
@@ -377,7 +377,7 @@ export function Hero() {
                   </Link>
                   <Link
                     href="/contact#booking"
-                    className="inline-flex items-center gap-3 rounded-full border border-cream/30 bg-cream/4 px-7 py-3.5 text-sm text-cream backdrop-blur-md transition-colors hover:bg-cream/10 hover:border-cream/60"
+                    className="inline-flex items-center gap-3 rounded-full border-[1.5px] border-cream/65 bg-cream/5 px-7 py-3.5 text-sm text-cream backdrop-blur-md transition-colors hover:bg-cream/15 hover:border-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron focus-visible:ring-offset-2 focus-visible:ring-offset-[#2a060b]"
                   >
                     Book a Performance
                   </Link>

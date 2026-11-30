@@ -761,7 +761,7 @@ export function EnquiryForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-3 rounded-full bg-saffron px-7 py-3.5 text-sm font-medium text-forest-deep hover:bg-saffron/90 transition-colors shadow-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-3 rounded-full bg-saffron px-7 py-3.5 text-sm font-medium text-forest-deep hover:bg-saffron/85 active:bg-saffron/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-forest-deep transition-colors shadow-none disabled:opacity-50 disabled:saturate-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting ? (
               <>

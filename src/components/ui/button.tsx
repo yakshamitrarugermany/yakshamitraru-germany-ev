@@ -5,24 +5,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:saturate-50 disabled:shadow-none disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+        default:
+          "bg-saffron text-forest-deep shadow hover:bg-saffron/85 active:bg-saffron/80 focus-visible:ring-ink focus-visible:ring-offset-cream",
+        destructive:
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 focus-visible:ring-crimson",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-        saffron: "bg-saffron text-forest-deep hover:bg-saffron/90 shadow",
-        crimson: "bg-crimson text-cream hover:bg-crimson/90 shadow",
-        forest: "bg-forest-deep text-cream hover:bg-forest/90 shadow",
+          "border-[1.5px] border-saffron-deep bg-transparent text-ink shadow-xs hover:bg-saffron/18 hover:text-ink active:bg-saffron/25 focus-visible:ring-ink",
+        secondary:
+          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80 focus-visible:ring-ink",
+        ghost: "hover:bg-saffron/18 hover:text-ink focus-visible:ring-ink",
+        link: "text-ink underline-offset-4 hover:underline focus-visible:ring-ink",
+        saffron:
+          "bg-saffron text-forest-deep shadow hover:bg-saffron/85 active:bg-saffron/80 focus-visible:ring-ink focus-visible:ring-offset-cream",
+        crimson:
+          "bg-crimson text-cream shadow hover:bg-crimson/90 focus-visible:ring-crimson",
+        // "forest" now renders solid gold (matching the navbar "Book a performance" CTA).
+        forest:
+          "bg-saffron text-forest-deep shadow hover:bg-saffron/85 active:bg-saffron/80 focus-visible:ring-ink focus-visible:ring-offset-cream",
         "outline-cream":
-          "border border-cream/40 text-cream hover:bg-cream hover:text-forest-deep transition-colors",
+          "border-[1.5px] border-cream/65 bg-transparent text-cream hover:bg-cream/15 hover:border-cream hover:text-cream active:bg-cream/20 focus-visible:ring-saffron focus-visible:ring-offset-forest-deep transition-colors",
         "outline-ink":
-          "border border-ink/20 text-ink hover:bg-ink hover:text-cream transition-colors",
+          "border-[1.5px] border-saffron-deep bg-transparent text-ink hover:bg-saffron/18 hover:text-ink active:bg-saffron/25 focus-visible:ring-ink transition-colors",
       },
       size: {
         default: "h-9 px-4 py-2",

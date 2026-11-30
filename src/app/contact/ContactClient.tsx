@@ -308,7 +308,7 @@ function Social({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 rounded-full border border-cream/20 px-4 py-2 text-sm text-cream hover:bg-cream hover:text-forest-deep transition-colors"
+      className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-cream/65 bg-transparent px-4 py-2 text-sm text-cream hover:bg-cream/15 hover:border-cream hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron focus-visible:ring-offset-2 focus-visible:ring-offset-forest transition-colors"
     >
       {icon}
       {label}

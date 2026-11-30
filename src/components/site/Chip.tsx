@@ -19,10 +19,10 @@ export function Chip({
       type="button"
       {...props}
       className={cn(
-        "whitespace-nowrap rounded-full px-4 py-2 text-sm border transition-colors",
+        "whitespace-nowrap rounded-full px-4 py-2 text-sm border-[1.5px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         active
-          ? "bg-forest-deep text-cream border-forest-deep"
-          : "bg-transparent text-ink-soft border-ink/15 hover:border-forest-deep hover:text-forest-deep",
+          ? "bg-saffron text-forest-deep border-saffron font-medium hover:bg-saffron/85"
+          : "bg-transparent text-ink border-saffron-deep/75 hover:bg-saffron/18 hover:border-saffron-deep hover:text-ink",
         className,
       )}
     >
