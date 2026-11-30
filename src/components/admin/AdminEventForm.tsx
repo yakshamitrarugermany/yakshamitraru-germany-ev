@@ -599,7 +599,7 @@ export function AdminEventForm({
                         onClick={() => removeArtist(index)}
                         aria-label={`Remove artist ${index + 1}`}
                         title="Remove artist"
-                        className="text-ink-soft hover:text-crimson"
+                        className="text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>

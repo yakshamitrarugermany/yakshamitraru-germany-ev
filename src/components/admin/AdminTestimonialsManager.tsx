@@ -421,10 +421,10 @@ export function AdminTestimonialsManager({
               aria-controls={`testimonials-panel-${tab.status.toLowerCase()}`}
               onClick={() => setActiveTab(tab.status)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+                "inline-flex items-center gap-2 rounded-full border-[1.5px] px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 isActive
-                  ? "border-forest-deep bg-forest-deep text-cream"
-                  : "border-border bg-card text-ink-soft hover:border-forest-deep/40 hover:text-forest-deep",
+                  ? "border-saffron bg-saffron text-forest-deep hover:bg-saffron/85"
+                  : "border-border bg-card text-ink-soft hover:bg-saffron/15 hover:border-saffron-deep hover:text-ink",
               )}
             >
               <span>{tab.label}</span>
@@ -432,7 +432,7 @@ export function AdminTestimonialsManager({
                 className={cn(
                   "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-xs tabular-nums",
                   isActive
-                    ? "bg-cream/15 text-cream"
+                    ? "bg-forest-deep/15 text-forest-deep"
                     : "bg-muted text-ink-soft",
                 )}
               >
@@ -990,7 +990,7 @@ export function AdminTestimonialsManager({
                       size="sm"
                       disabled={isBusy}
                       aria-label={`Delete review from ${item.name}`}
-                      className="text-crimson hover:bg-crimson/10 hover:text-crimson border-crimson/25"
+                      className="text-crimson hover:bg-crimson/10 hover:text-crimson border-crimson/70 focus-visible:ring-crimson"
                       onClick={() => setDeleteTarget(item)}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

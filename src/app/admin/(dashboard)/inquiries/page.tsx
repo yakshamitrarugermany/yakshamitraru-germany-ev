@@ -146,10 +146,10 @@ export default async function AdminInquiriesPage({
                 href={buildFilterHref(tab.value, activeType)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+                  "rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? "border-forest-deep bg-forest-deep text-cream"
-                    : "border-border bg-card text-ink-soft hover:border-forest-deep/40 hover:text-forest-deep",
+                    ? "border-saffron bg-saffron text-forest-deep hover:bg-saffron/85"
+                    : "border-border bg-card text-ink-soft hover:bg-saffron/15 hover:border-saffron-deep hover:text-ink",
                 )}
               >
                 {tab.label}
@@ -170,10 +170,10 @@ export default async function AdminInquiriesPage({
                 href={buildFilterHref(activeStatus, tab.value)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+                  "rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? "border-saffron bg-saffron/20 text-forest-deep"
-                    : "border-border bg-card text-ink-soft hover:border-forest-deep/40 hover:text-forest-deep",
+                    ? "border-saffron-deep bg-saffron/20 text-ink"
+                    : "border-border bg-card text-ink-soft hover:bg-saffron/15 hover:border-saffron-deep hover:text-ink",
                 )}
               >
                 {tab.label}

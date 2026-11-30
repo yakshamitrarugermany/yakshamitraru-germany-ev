@@ -164,7 +164,7 @@ export function AdminEventsTable({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="text-crimson hover:bg-crimson/10 hover:text-crimson border-crimson/25"
+                        className="text-crimson hover:bg-crimson/10 hover:text-crimson border-crimson/70 focus-visible:ring-crimson"
                         onClick={() => {
                           setDeleteTarget(event);
                         }}

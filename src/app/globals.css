@@ -35,6 +35,7 @@
   --color-forest-deep: var(--forest-deep);
   --color-forest: var(--forest);
   --color-saffron: var(--saffron);
+  --color-saffron-deep: var(--saffron-deep);
   --color-crimson: var(--crimson);
   --color-cream: var(--cream);
   --color-ink: var(--ink);
@@ -55,6 +56,7 @@
   --forest-deep: oklch(0.24 0.045 168);
   --forest: oklch(0.32 0.05 168);
   --saffron: oklch(0.78 0.16 75);
+  --saffron-deep: oklch(0.58 0.135 75);
   --crimson: oklch(0.52 0.19 25);
   --cream: oklch(0.965 0.015 85);
   --ink: oklch(0.18 0.02 160);
