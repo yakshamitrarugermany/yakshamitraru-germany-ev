@@ -30,7 +30,7 @@ export function UpcomingPerformanceDefault() {
             size="pill"
             className="self-start md:self-end shrink-0"
           >
-            <Link href="/events">Host in your city</Link>
+            <Link href="/contact?topic=hosting#booking">Host in your city</Link>
           </Button>
         </div>
       </div>

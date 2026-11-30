@@ -1,17 +1,16 @@
 import { BrandCard } from "@/components/site/BrandCard";
-import { Section, SectionHeader } from "@/components/site/Section";
+import {
+  Section,
+  SectionHeader,
+  SectionSeparator,
+} from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
 import type { EventArtistItem } from "@/lib/events-utils";
 import {
   getPublicEventBySlug,
   type PublicEventItem,
 } from "@/lib/public-events";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Calendar,
-  MapPin,
-} from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -75,6 +74,7 @@ export default async function EventDetailPage({
           <ArtistsSection artists={event.artists} status={event.status} />
         )}
         <ClosingStrip event={event} />
+        <SectionSeparator />
       </main>
     </>
   );
@@ -85,7 +85,9 @@ function EventActionButtons({ event }: { event: PublicEventItem }) {
     return (
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="saffron" size="pill">
-          <Link href="/contact">Host a performance like this</Link>
+          <Link href="/contact?topic=hosting">
+            Host a performance like this
+          </Link>
         </Button>
       </div>
     );
@@ -307,7 +309,9 @@ function ClosingStrip({ event }: { event: PublicEventItem }) {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="max-w-xl">
           <div className="eyebrow text-saffron">
-            {event.status === "upcoming" ? "Join us" : "Bring Yakshagana to your stage"}
+            {event.status === "upcoming"
+              ? "Join us"
+              : "Bring Yakshagana to your stage"}
           </div>
           <h2 className="mt-2 font-serif text-2xl md:text-3xl text-cream">
             {event.status === "upcoming"

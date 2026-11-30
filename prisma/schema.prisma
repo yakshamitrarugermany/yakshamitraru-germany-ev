@@ -43,6 +43,7 @@ enum ClassFormat {
 
 enum InquiryType {
   EVENT_BOOKING
+  EVENT_QUESTION
   GENERAL
 }
 

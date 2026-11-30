@@ -1,10 +1,15 @@
 "use client";
+import type { UpcomingEventOption } from "@/lib/public-events";
 import { EnquiryForm } from "./EnquiryForm";
 
 const CONTACT_EMAIL = "yakshamitrarugermany@gmail.com";
 const CONTACT_PHONE = "+49 176 3469 0281";
 
-export function BookSection() {
+export function BookSection({
+  upcomingEvents = [],
+}: {
+  upcomingEvents?: UpcomingEventOption[];
+}) {
   return (
     <section
       id="book"
@@ -66,7 +71,12 @@ export function BookSection() {
           </dl>
         </div>
 
-        <EnquiryForm variant="home" emailTo={CONTACT_EMAIL} />
+        <EnquiryForm
+          variant="home"
+          emailTo={CONTACT_EMAIL}
+          upcomingEvents={upcomingEvents}
+          initialTopic="hosting"
+        />
       </div>
     </section>
   );

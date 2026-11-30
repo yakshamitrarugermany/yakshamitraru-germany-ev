@@ -1,14 +1,17 @@
 "use server";
 
+import type { InquiryType } from "@/generated/prisma/enums";
 import { sendInquiryEmails } from "@/lib/email";
-import {
-  resolveInquiryType,
-  stripHeaderLineBreaks,
-} from "@/lib/inquiries-utils";
+import { getBerlinTodayCalendarDate } from "@/lib/events-utils";
+import { stripHeaderLineBreaks } from "@/lib/inquiries-utils";
 import { INVALID_PHONE_MESSAGE, parseAndValidatePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { inquiryFormSchema, type InquiryFormValues } from "./schema";
+import {
+  inquiryServerSchema,
+  type InquiryFormValues,
+  type InquiryServerInput,
+} from "./schema";
 
 export type SubmitInquiryResult =
   | { success: true }
@@ -21,18 +24,20 @@ export type SubmitInquiryResult =
 const MAX_INQUIRIES_PER_EMAIL_24H = 5;
 
 export async function submitInquiryAction(
-  rawInput: InquiryFormValues,
+  rawInput: InquiryServerInput,
 ): Promise<SubmitInquiryResult> {
   // Silently succeed if the hidden honeypot field is filled
   if (
     rawInput &&
+    typeof rawInput === "object" &&
+    "website" in rawInput &&
     typeof rawInput.website === "string" &&
     rawInput.website.trim().length > 0
   ) {
     return { success: true };
   }
 
-  const parsed = inquiryFormSchema.safeParse(rawInput);
+  const parsed = inquiryServerSchema.safeParse(rawInput);
   if (!parsed.success) {
     const fieldErrors: Partial<Record<keyof InquiryFormValues, string>> = {};
     for (const issue of parsed.error.issues) {
@@ -44,7 +49,7 @@ export async function submitInquiryAction(
     return {
       success: false,
       error: "Please check the highlighted fields and try again.",
-      fieldErrors,
+      fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
     };
   }
 
@@ -78,13 +83,33 @@ export async function submitInquiryAction(
 
   const normalizedEmail = data.email.trim().toLowerCase();
   const safeName = stripHeaderLineBreaks(data.name);
-  const preferredDate =
-    (data.dateMode === "exact" ? data.dateExact : data.dateCustom)?.trim() ||
-    null;
+
+  let inquiryType: InquiryType;
+  let organization: string | null = null;
+  let city: string | null = null;
+  let requestedEventType: string | null = null;
+  let preferredDate: string | null = null;
+  let expectedAudience: string | null = null;
+  let linkedEvent: { id: string; title: string } | null = null;
+
+  if (data.topic === "hosting") {
+    inquiryType = "EVENT_BOOKING";
+    organization = data.organization || null;
+    city = data.city;
+    requestedEventType = data.requestedEventType || null;
+    preferredDate =
+      (data.dateMode === "exact" ? data.dateExact : data.dateCustom)?.trim() ||
+      null;
+    expectedAudience = data.expectedAudience || null;
+  } else if (data.topic === "event_question") {
+    inquiryType = "EVENT_QUESTION";
+  } else {
+    inquiryType = "GENERAL";
+  }
 
   let savedInquiry: {
     id: string;
-    type: "EVENT_BOOKING" | "GENERAL";
+    type: InquiryType;
     linkedEventTitle: string | null;
   };
 
@@ -111,39 +136,42 @@ export async function submitInquiryAction(
       };
     }
 
-    // Only link to PUBLISHED events if an event slug was provided
-    let linkedEvent: { id: string; title: string } | null = null;
-    if (data.eventSlug) {
+    // For event questions, the event must exist, be PUBLISHED, and be dated today or later in Europe/Berlin
+    if (data.topic === "event_question") {
+      const todayBerlinDate = getBerlinTodayCalendarDate();
       linkedEvent = await prisma.event.findFirst({
         where: {
-          slug: data.eventSlug,
+          id: data.eventId,
           status: "PUBLISHED",
+          startDate: { gte: todayBerlinDate },
         },
         select: { id: true, title: true },
       });
+
+      if (!linkedEvent) {
+        return {
+          success: false,
+          error:
+            "The selected event is no longer available. Please choose an upcoming event.",
+          fieldErrors: {
+            eventId: "Please select an upcoming event",
+          },
+        };
+      }
     }
 
-    const inquiryType = resolveInquiryType({
-      inquiryType: data.inquiryType,
-      eventId: linkedEvent?.id ?? null,
-      requestedEventType: data.requestedEventType,
-      city: data.city,
-      preferredDate,
-      expectedAudience: data.expectedAudience,
-    });
-
-    // Save the inquiry FIRST with status NEW
+    // Save the inquiry FIRST with status NEW, storing ONLY fields belonging to the chosen topic
     const created = await prisma.inquiry.create({
       data: {
         type: inquiryType,
         name: safeName,
         email: normalizedEmail,
         phone: phoneE164,
-        organization: data.organization || null,
-        city: data.city || null,
-        requestedEventType: data.requestedEventType || null,
+        organization,
+        city,
+        requestedEventType,
         preferredDate,
-        expectedAudience: data.expectedAudience || null,
+        expectedAudience,
         message: data.message,
         eventId: linkedEvent?.id ?? null,
         consentGiven: true,
@@ -178,11 +206,11 @@ export async function submitInquiryAction(
       name: safeName,
       email: normalizedEmail,
       phone: phoneE164,
-      organization: data.organization || null,
-      city: data.city || null,
-      requestedEventType: data.requestedEventType || null,
+      organization,
+      city,
+      requestedEventType,
       preferredDate,
-      expectedAudience: data.expectedAudience || null,
+      expectedAudience,
       linkedEventTitle: savedInquiry.linkedEventTitle,
       message: data.message,
     });
