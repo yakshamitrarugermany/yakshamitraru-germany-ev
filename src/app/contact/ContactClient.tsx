@@ -2,10 +2,9 @@
 import { BrandCard } from "@/components/site/BrandCard";
 import { FAQAccordion } from "@/components/site/FAQAccordion";
 
-import {
-  EnquiryForm,
-  type LinkedEventPreview,
-} from "@/components/site/EnquiryForm";
+import type { InquiryTopic } from "@/app/contact/schema";
+import { EnquiryForm } from "@/components/site/EnquiryForm";
+import type { UpcomingEventOption } from "@/lib/public-events";
 import { PageHero } from "@/components/site/PageHero";
 import { Section, SectionHeader } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
@@ -54,9 +53,13 @@ const FAQS: { q: string; a: string }[] = [
 ];
 
 export default function ContactClient({
-  linkedEvent = null,
+  upcomingEvents = [],
+  initialTopic = "",
+  initialEventId = "",
 }: {
-  linkedEvent?: LinkedEventPreview | null;
+  upcomingEvents?: UpcomingEventOption[];
+  initialTopic?: InquiryTopic | "";
+  initialEventId?: string;
 }) {
   const whatsappHref = `https://wa.me/${CONTACT.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
     "Hello Yakshamitraru — I'd like to enquire about a performance. Could you please let me know the good time to talk to you?",
@@ -147,10 +150,13 @@ export default function ContactClient({
 
             <div className="mt-8">
               <EnquiryForm
+                key={`${initialTopic}-${initialEventId}`}
                 variant="contact"
                 emailTo={CONTACT.email}
                 whatsappPhone={CONTACT.whatsapp}
-                linkedEvent={linkedEvent}
+                upcomingEvents={upcomingEvents}
+                initialTopic={initialTopic}
+                initialEventId={initialEventId}
               />
             </div>
           </div>

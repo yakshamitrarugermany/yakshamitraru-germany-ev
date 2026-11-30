@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "InquiryType" ADD VALUE 'EVENT_QUESTION';

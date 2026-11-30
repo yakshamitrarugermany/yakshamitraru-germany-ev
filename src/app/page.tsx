@@ -9,7 +9,10 @@ import { Newsletter } from "@/components/site/Newsletter";
 import { SectionSeparator } from "@/components/site/Section";
 import { Testimonials } from "@/components/site/Testimonials";
 import { UpcomingPerformance } from "@/components/site/UpcomingPerformance";
-import { getNextPublicPerformance } from "@/lib/public-events";
+import {
+  getNextPublicPerformance,
+  getUpcomingPublicEventOptions,
+} from "@/lib/public-events";
 import { getPublicApprovedTestimonials } from "@/lib/public-testimonials";
 import type { Metadata } from "next";
 
@@ -31,10 +34,12 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [nextPerformance, approvedTestimonials] = await Promise.all([
-    getNextPublicPerformance(),
-    getPublicApprovedTestimonials(),
-  ]);
+  const [nextPerformance, approvedTestimonials, upcomingEventOptions] =
+    await Promise.all([
+      getNextPublicPerformance(),
+      getPublicApprovedTestimonials(),
+      getUpcomingPublicEventOptions(),
+    ]);
 
   return (
     <>
@@ -50,7 +55,7 @@ export default async function HomePage() {
         <GalleryPreview />
         <SectionSeparator />
         <Mission />
-        <BookSection />
+        <BookSection upcomingEvents={upcomingEventOptions} />
         <Newsletter />
       </main>
     </>

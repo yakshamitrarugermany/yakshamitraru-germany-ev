@@ -18,7 +18,11 @@ import {
   EVENT_TYPE_VALUES,
   formatEventCardArtistsSummary,
 } from "@/lib/events-utils";
-import type { PublicEventItem, PublicEventsWhen } from "@/lib/public-events";
+import type {
+  PublicEventItem,
+  PublicEventsWhen,
+  UpcomingEventOption,
+} from "@/lib/public-events";
 import { ArrowUpRight, Calendar, Filter, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -61,6 +65,7 @@ interface EventsClientProps {
   when: PublicEventsWhen;
   type?: EventType;
   loadError?: boolean;
+  enquiryEventOptions?: UpcomingEventOption[];
 }
 
 export default function EventsClient({
@@ -71,6 +76,7 @@ export default function EventsClient({
   when,
   type,
   loadError = false,
+  enquiryEventOptions = [],
 }: EventsClientProps) {
   const router = useRouter();
   const showUpcoming = when === "all" || when === "upcoming";
@@ -195,7 +201,9 @@ export default function EventsClient({
                 }
                 action={
                   <Button asChild variant="forest" size="lg">
-                    <Link href="/contact#booking">Host in your city</Link>
+                    <Link href="/contact?topic=hosting#booking">
+                      Host in your city
+                    </Link>
                   </Button>
                 }
               />
@@ -277,7 +285,7 @@ export default function EventsClient({
         {showUpcoming && <TourMap events={upcomingEvents} />}
 
         <SectionSeparator />
-        <BookSection />
+        <BookSection upcomingEvents={enquiryEventOptions} />
         <SectionSeparator />
       </main>
     </>
@@ -404,7 +412,9 @@ function FeaturedEvent({ event }: { event: PublicEventItem }) {
             </>
           ) : (
             <Button asChild variant="forest" size="lg">
-              <Link href="/contact">Host a performance like this</Link>
+              <Link href="/contact?topic=hosting">
+                Host a performance like this
+              </Link>
             </Button>
           )}
         </div>

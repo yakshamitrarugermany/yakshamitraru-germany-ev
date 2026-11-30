@@ -55,14 +55,13 @@ export async function sendInquiryEmails(
   let confirmationSent = false;
   let notificationSent = false;
 
-  // 1. Visitor confirmation email
+  // 1. Visitor confirmation email (stays generic across all inquiry topics)
   try {
     const confirmationElement = InquiryConfirmationEmail({
       name: safeName,
       message: payload.message,
       phoneDisplay: formattedPhone?.display ?? null,
       phoneTelHref: formattedPhone?.telHref ?? null,
-      linkedEventTitle: payload.linkedEventTitle,
     });
     const [html, text] = await Promise.all([
       render(confirmationElement),

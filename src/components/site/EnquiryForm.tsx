@@ -4,8 +4,11 @@ import { submitInquiryAction } from "@/app/contact/actions";
 import {
   AUDIENCE_SIZES,
   BOOKING_EVENT_TYPES,
+  INQUIRY_TOPIC_OPTIONS,
+  buildInquiryServerPayload,
   inquiryFormSchema,
   type InquiryFormValues,
+  type InquiryTopic,
 } from "@/app/contact/schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,38 +23,59 @@ import {
   detectInternationalCountry,
   getPhoneCountryOptions,
 } from "@/lib/phone";
+import type { UpcomingEventOption } from "@/lib/public-events";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, MessageCircle, X } from "lucide-react";
+import { Loader2, MessageCircle } from "lucide-react";
 import { useMemo, useState, type InputHTMLAttributes } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-
-export interface LinkedEventPreview {
-  slug: string;
-  title: string;
-}
 
 type EnquiryFormProps = {
   variant: "home" | "contact";
   emailTo: string;
   whatsappPhone?: string;
-  linkedEvent?: LinkedEventPreview | null;
+  upcomingEvents?: UpcomingEventOption[];
+  initialTopic?: InquiryTopic | "";
+  initialEventId?: string;
 };
 
 export function EnquiryForm({
   variant,
   emailTo,
   whatsappPhone,
-  linkedEvent = null,
+  upcomingEvents = [],
+  initialTopic,
+  initialEventId = "",
 }: EnquiryFormProps) {
+  const hasUpcomingEvents = upcomingEvents.length > 0;
+
+  const resolvedInitialTopic: InquiryTopic | "" = (() => {
+    const candidate = initialTopic ?? (variant === "home" ? "hosting" : "");
+    if (candidate === "event_question" && !hasUpcomingEvents) {
+      return "";
+    }
+    return candidate;
+  })();
+
+  const resolvedInitialEventId =
+    resolvedInitialTopic === "event_question" &&
+    upcomingEvents.some((ev) => ev.id === initialEventId)
+      ? initialEventId
+      : "";
+
+  const availableTopicOptions = useMemo(
+    () =>
+      hasUpcomingEvents
+        ? INQUIRY_TOPIC_OPTIONS
+        : INQUIRY_TOPIC_OPTIONS.filter((opt) => opt.value !== "event_question"),
+    [hasUpcomingEvents],
+  );
+
   const [sent, setSent] = useState(false);
   const [sentData, setSentData] = useState<Pick<
     InquiryFormValues,
     "name" | "message"
   > | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [activeEvent, setActiveEvent] = useState<LinkedEventPreview | null>(
-    linkedEvent,
-  );
 
   const {
     register,
@@ -59,11 +83,13 @@ export function EnquiryForm({
     handleSubmit,
     setValue,
     setError,
+    clearErrors,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<InquiryFormValues>({
     resolver: zodResolver(inquiryFormSchema),
     defaultValues: {
+      topic: resolvedInitialTopic,
       name: "",
       organization: "",
       email: "",
@@ -75,13 +101,14 @@ export function EnquiryForm({
       dateExact: "",
       dateCustom: "",
       expectedAudience: "",
+      eventId: resolvedInitialEventId,
       message: "",
       consentGiven: false,
-      eventSlug: linkedEvent?.slug ?? "",
       website: "",
     },
   });
 
+  const topic = useWatch({ control, name: "topic" }) ?? "";
   const dateMode = useWatch({ control, name: "dateMode" }) ?? "exact";
   const countryOptions = useMemo(() => getPhoneCountryOptions("en"), []);
   const countryOptionByCode = useMemo(
@@ -90,20 +117,49 @@ export function EnquiryForm({
   );
   const phoneRegistration = register("phone");
 
+  function handleTopicChange(nextTopic: InquiryTopic | "") {
+    setValue("topic", nextTopic, { shouldDirty: true, shouldValidate: false });
+    clearErrors("topic");
+    setServerError(null);
+
+    if (nextTopic !== "hosting") {
+      setValue("city", "", { shouldValidate: false });
+      setValue("organization", "", { shouldValidate: false });
+      setValue("requestedEventType", "", { shouldValidate: false });
+      setValue("dateMode", "exact", { shouldValidate: false });
+      setValue("dateExact", "", { shouldValidate: false });
+      setValue("dateCustom", "", { shouldValidate: false });
+      setValue("expectedAudience", "", { shouldValidate: false });
+      clearErrors([
+        "city",
+        "organization",
+        "requestedEventType",
+        "dateMode",
+        "dateExact",
+        "dateCustom",
+        "expectedAudience",
+      ]);
+    }
+
+    if (nextTopic !== "event_question") {
+      setValue("eventId", "", { shouldValidate: false });
+      clearErrors("eventId");
+    }
+  }
+
   async function onSubmit(values: InquiryFormValues) {
     setServerError(null);
     setSent(false);
 
     try {
-      const result = await submitInquiryAction({
-        ...values,
-        eventSlug: activeEvent?.slug ?? "",
-      });
+      const payload = buildInquiryServerPayload(values);
+      const result = await submitInquiryAction(payload);
 
       if (result.success) {
         setSentData({ name: values.name, message: values.message });
         setSent(true);
         reset({
+          topic: resolvedInitialTopic,
           name: "",
           organization: "",
           email: "",
@@ -115,9 +171,9 @@ export function EnquiryForm({
           dateExact: "",
           dateCustom: "",
           expectedAudience: "",
+          eventId: resolvedInitialEventId,
           message: "",
           consentGiven: false,
-          eventSlug: activeEvent?.slug ?? "",
           website: "",
         });
         return;
@@ -253,6 +309,7 @@ export function EnquiryForm({
     error?: string;
   }) => {
     const id = `f-${name}-${variant}`;
+    const errId = `${id}-error`;
     return (
       <div>
         <label htmlFor={id} className={labelClass}>
@@ -261,6 +318,8 @@ export function EnquiryForm({
         <div className={`relative ${isHome ? "mt-3" : "mt-1.5"}`}>
           <select
             id={id}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errId : undefined}
             className={`${inputBaseClass} ${isHome ? "py-3" : "py-2"} pr-8 appearance-none cursor-pointer`}
             {...register(name)}
           >
@@ -278,21 +337,31 @@ export function EnquiryForm({
             ))}
           </select>
           <span
+            aria-hidden="true"
             className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs ${isHome ? "text-cream/70" : "text-ink-soft"}`}
           >
             ▾
           </span>
         </div>
-        {error && <p className={errorClass}>{error}</p>}
+        {error && (
+          <p id={errId} className={errorClass}>
+            {error}
+          </p>
+        )}
       </div>
     );
   };
+
+  const topicId = `f-topic-${variant}`;
+  const topicErrId = `${topicId}-error`;
+  const eventSelectId = `f-eventId-${variant}`;
+  const eventSelectErrId = `${eventSelectId}-error`;
 
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      aria-label="Performance booking enquiry"
+      aria-label="Enquiry form"
       className={formClass}
     >
       {/* Hidden honeypot field */}
@@ -310,38 +379,126 @@ export function EnquiryForm({
         />
       </div>
 
-      {/* Linked event banner when arriving via ?event=<slug> */}
-      {activeEvent && (
-        <div
-          className={`mb-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            isHome
-              ? "border-saffron/30 bg-saffron/10 text-cream"
-              : "border-forest-deep/15 bg-secondary/50 text-forest-deep"
-          }`}
-        >
-          <span>
-            Regarding event:{" "}
-            <strong className="font-medium">{activeEvent.title}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveEvent(null);
-              setValue("eventSlug", "");
-            }}
-            aria-label="Remove linked event"
-            className="p-1 opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       <div className={gridClass}>
+        {/* Required first field: Topic select */}
+        <div className="md:col-span-2">
+          <label htmlFor={topicId} className={labelClass}>
+            What is your enquiry about?
+            <span className={requiredClass}>&nbsp;*</span>
+          </label>
+          <div className={`relative ${isHome ? "mt-3" : "mt-1.5"}`}>
+            <Controller
+              control={control}
+              name="topic"
+              render={({ field }) => (
+                <select
+                  id={topicId}
+                  name={field.name}
+                  ref={field.ref}
+                  required
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(e) =>
+                    handleTopicChange(e.target.value as InquiryTopic | "")
+                  }
+                  aria-invalid={errors.topic ? true : undefined}
+                  aria-describedby={errors.topic ? topicErrId : undefined}
+                  className={`${inputBaseClass} ${isHome ? "py-3" : "py-2"} pr-8 appearance-none cursor-pointer`}
+                >
+                  <option value="" className={isHome ? "text-ink" : undefined}>
+                    Select a topic
+                  </option>
+                  {availableTopicOptions.map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      className={isHome ? "text-ink" : undefined}
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            />
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs ${isHome ? "text-cream/70" : "text-ink-soft"}`}
+            >
+              ▾
+            </span>
+          </div>
+          {errors.topic && (
+            <p id={topicErrId} className={errorClass}>
+              {errors.topic.message}
+            </p>
+          )}
+        </div>
+
+        {/* Event question conditional field: Which event? */}
+        {topic === "event_question" && hasUpcomingEvents && (
+          <div className="md:col-span-2">
+            <label htmlFor={eventSelectId} className={labelClass}>
+              Which event?
+              <span className={requiredClass}> *</span>
+            </label>
+            <div className={`relative ${isHome ? "mt-3" : "mt-1.5"}`}>
+              <Controller
+                control={control}
+                name="eventId"
+                render={({ field }) => (
+                  <select
+                    id={eventSelectId}
+                    name={field.name}
+                    ref={field.ref}
+                    required
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    onChange={(e) => {
+                      field.onChange(e.target.value);
+                      clearErrors("eventId");
+                    }}
+                    aria-invalid={errors.eventId ? true : undefined}
+                    aria-describedby={
+                      errors.eventId ? eventSelectErrId : undefined
+                    }
+                    className={`${inputBaseClass} ${isHome ? "py-3" : "py-2"} pr-8 appearance-none cursor-pointer`}
+                  >
+                    <option value="" className={isHome ? "text-ink" : undefined}>
+                      Select an upcoming event
+                    </option>
+                    {upcomingEvents.map((ev) => (
+                      <option
+                        key={ev.id}
+                        value={ev.id}
+                        className={isHome ? "text-ink" : undefined}
+                      >
+                        {ev.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs ${isHome ? "text-cream/70" : "text-ink-soft"}`}
+              >
+                ▾
+              </span>
+            </div>
+            {errors.eventId && (
+              <p id={eventSelectErrId} className={errorClass}>
+                {errors.eventId.message}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Common fields for every topic */}
         {renderField({
           label: "Your name",
           name: "name",
           required: true,
+          autoComplete: "name",
           error: errors.name?.message,
         })}
 
@@ -350,11 +507,12 @@ export function EnquiryForm({
           name: "email",
           type: "email",
           required: true,
+          autoComplete: "email",
           error: errors.email?.message,
         })}
 
         {/* Phone field with country code selector */}
-        <div>
+        <div className={topic === "hosting" ? "" : "md:col-span-2"}>
           <label htmlFor={`f-phone-${variant}`} className={labelClass}>
             Phone
             <span className={requiredClass}> *</span>
@@ -366,7 +524,8 @@ export function EnquiryForm({
               render={({ field }) => {
                 const selectedOption =
                   countryOptionByCode.get(
-                    (field.value ?? DEFAULT_PHONE_COUNTRY) as typeof DEFAULT_PHONE_COUNTRY,
+                    (field.value ??
+                      DEFAULT_PHONE_COUNTRY) as typeof DEFAULT_PHONE_COUNTRY,
                   ) ?? countryOptionByCode.get(DEFAULT_PHONE_COUNTRY);
                 return (
                   <Select
@@ -426,86 +585,101 @@ export function EnquiryForm({
           )}
         </div>
 
-        {renderSelect({
-          label: "Event type",
-          name: "requestedEventType",
-          error: errors.requestedEventType?.message,
-          options: BOOKING_EVENT_TYPES,
-        })}
+        {/* Hosting conditional fields */}
+        {topic === "hosting" && (
+          <>
+            {renderField({
+              label: "City or venue",
+              name: "city",
+              required: true,
+              error: errors.city?.message,
+            })}
 
-        {renderField({
-          label: "City / Venue",
-          name: "city",
-          error: errors.city?.message,
-        })}
+            {renderSelect({
+              label: "Event type",
+              name: "requestedEventType",
+              error: errors.requestedEventType?.message,
+              options: BOOKING_EVENT_TYPES,
+            })}
 
-        {/* Preferred Date Field */}
-        <div>
-          <div className="flex items-center justify-between gap-4 mb-2">
-            <label className={labelClass}>Preferred date</label>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-1.5 text-xs cursor-pointer group">
-                <input
-                  type="radio"
-                  value="exact"
-                  checked={dateMode === "exact"}
-                  onChange={() => setValue("dateMode", "exact")}
-                  className={`cursor-pointer ${isHome ? "accent-saffron" : "accent-forest-deep"}`}
-                />
-                <span
-                  className={`group-hover:opacity-100 transition-opacity ${isHome ? "text-cream/70" : "text-ink-soft"} ${dateMode === "exact" ? "opacity-100 font-medium" : "opacity-70"}`}
+            {/* Preferred Date Field */}
+            <div>
+              <div className="flex items-center justify-between gap-4 mb-2">
+                <label
+                  htmlFor={
+                    dateMode === "exact"
+                      ? `f-dateExact-${variant}`
+                      : `f-dateCustom-${variant}`
+                  }
+                  className={labelClass}
                 >
-                  Specific
-                </span>
-              </label>
-              <label className="flex items-center gap-1.5 text-xs cursor-pointer group">
+                  Preferred date
+                </label>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-1.5 text-xs cursor-pointer group">
+                    <input
+                      type="radio"
+                      value="exact"
+                      checked={dateMode === "exact"}
+                      onChange={() => setValue("dateMode", "exact")}
+                      className={`cursor-pointer ${isHome ? "accent-saffron" : "accent-forest-deep"}`}
+                    />
+                    <span
+                      className={`group-hover:opacity-100 transition-opacity ${isHome ? "text-cream/70" : "text-ink-soft"} ${dateMode === "exact" ? "opacity-100 font-medium" : "opacity-70"}`}
+                    >
+                      Specific
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs cursor-pointer group">
+                    <input
+                      type="radio"
+                      value="custom"
+                      checked={dateMode === "custom"}
+                      onChange={() => setValue("dateMode", "custom")}
+                      className={`cursor-pointer ${isHome ? "accent-saffron" : "accent-forest-deep"}`}
+                    />
+                    <span
+                      className={`group-hover:opacity-100 transition-opacity ${isHome ? "text-cream/70" : "text-ink-soft"} ${dateMode === "custom" ? "opacity-100 font-medium" : "opacity-70"}`}
+                    >
+                      Custom
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {dateMode === "exact" ? (
                 <input
-                  type="radio"
-                  value="custom"
-                  checked={dateMode === "custom"}
-                  onChange={() => setValue("dateMode", "custom")}
-                  className={`cursor-pointer ${isHome ? "accent-saffron" : "accent-forest-deep"}`}
+                  id={`f-dateExact-${variant}`}
+                  type="date"
+                  min={today}
+                  className={inputClass}
+                  {...register("dateExact")}
                 />
-                <span
-                  className={`group-hover:opacity-100 transition-opacity ${isHome ? "text-cream/70" : "text-ink-soft"} ${dateMode === "custom" ? "opacity-100 font-medium" : "opacity-70"}`}
-                >
-                  Custom
-                </span>
-              </label>
+              ) : (
+                <input
+                  id={`f-dateCustom-${variant}`}
+                  type="text"
+                  placeholder="e.g. Autumn, Diwali, Summer holidays"
+                  className={inputClass}
+                  {...register("dateCustom")}
+                />
+              )}
             </div>
-          </div>
 
-          {dateMode === "exact" ? (
-            <input
-              id={`f-dateExact-${variant}`}
-              type="date"
-              min={today}
-              className={inputClass}
-              {...register("dateExact")}
-            />
-          ) : (
-            <input
-              id={`f-dateCustom-${variant}`}
-              type="text"
-              placeholder="e.g. Autumn, Diwali, Summer holidays"
-              className={inputClass}
-              {...register("dateCustom")}
-            />
-          )}
-        </div>
+            {renderField({
+              label: "Organisation (optional)",
+              name: "organization",
+              error: errors.organization?.message,
+            })}
 
-        {renderField({
-          label: "Organisation (optional)",
-          name: "organization",
-          error: errors.organization?.message,
-        })}
-
-        {renderSelect({
-          label: "Audience size",
-          name: "expectedAudience",
-          error: errors.expectedAudience?.message,
-          options: AUDIENCE_SIZES,
-        })}
+            {renderSelect({
+              label: "Audience size",
+              name: "expectedAudience",
+              error: errors.expectedAudience?.message,
+              options: AUDIENCE_SIZES,
+            })}
+          </>
+        )}
 
         {/* Brief Field */}
         <div className="md:col-span-2">

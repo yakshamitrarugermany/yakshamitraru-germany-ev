@@ -56,6 +56,15 @@ export interface NextPerformanceResult {
   error: boolean;
 }
 
+export interface UpcomingEventOption {
+  id: string;
+  slug: string;
+  title: string;
+  date: string;
+  city: string;
+  label: string;
+}
+
 const DEFAULT_EVENT_IMAGE = "/images/events/event1.jpg";
 
 export function parseWhenParam(raw?: string | string[]): PublicEventsWhen {
@@ -330,5 +339,56 @@ export async function getPublicEventBySlug(
       message: sanitizeDbErrorMessage(err),
     });
     return null;
+  }
+}
+
+export async function getUpcomingPublicEventOptions(): Promise<
+  UpcomingEventOption[]
+> {
+  if (!process.env.DATABASE_URL?.trim()) {
+    return [];
+  }
+
+  try {
+    const todayBerlinDate = getBerlinTodayCalendarDate();
+    const rows = await prisma.event.findMany({
+      where: {
+        status: "PUBLISHED",
+        startDate: { gte: todayBerlinDate },
+      },
+      orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        startDate: true,
+        city: true,
+        venueName: true,
+      },
+    });
+
+    return rows.map((row) => {
+      const title = row.title.trim();
+      const date = formatCalendarDatePublic(row.startDate);
+      const city = row.city?.trim() || row.venueName?.trim() || "";
+      const label = [title, date, city].filter(Boolean).join(" · ");
+      return {
+        id: row.id,
+        slug: row.slug,
+        title,
+        date,
+        city,
+        label,
+      };
+    });
+  } catch (err) {
+    console.error(
+      "[public-events] Failed to load upcoming event options from database:",
+      {
+        code: getPrismaErrorCode(err) || undefined,
+        message: sanitizeDbErrorMessage(err),
+      },
+    );
+    return [];
   }
 }

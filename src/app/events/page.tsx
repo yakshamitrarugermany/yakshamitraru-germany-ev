@@ -1,6 +1,7 @@
 import heroAsset from "@/assets/hero.jpg.asset.json";
 import {
   getPublicEventsPageData,
+  getUpcomingPublicEventOptions,
   parseEventTypeParam,
   parsePastLimitParam,
   parseWhenParam,
@@ -39,8 +40,11 @@ export default async function EventsPage({
   const type = parseEventTypeParam(resolvedSearchParams.type);
   const pastLimit = parsePastLimitParam(resolvedSearchParams.past);
 
-  const { upcomingEvents, pastEvents, totalPastCount, error } =
-    await getPublicEventsPageData({ when, type, pastLimit });
+  const [{ upcomingEvents, pastEvents, totalPastCount, error }, enquiryEventOptions] =
+    await Promise.all([
+      getPublicEventsPageData({ when, type, pastLimit }),
+      getUpcomingPublicEventOptions(),
+    ]);
 
   return (
     <EventsClient
@@ -51,6 +55,7 @@ export default async function EventsPage({
       when={when}
       type={type}
       loadError={error}
+      enquiryEventOptions={enquiryEventOptions}
     />
   );
 }
