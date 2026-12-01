@@ -4,10 +4,10 @@ import { FAQAccordion } from "@/components/site/FAQAccordion";
 
 import type { InquiryTopic } from "@/app/contact/schema";
 import { EnquiryForm } from "@/components/site/EnquiryForm";
-import type { UpcomingEventOption } from "@/lib/public-events";
 import { PageHero } from "@/components/site/PageHero";
 import { Section, SectionHeader } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
+import type { UpcomingEventOption } from "@/lib/public-events";
 import { Mail, MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -142,7 +142,7 @@ export default function ContactClient({
               title={
                 <>
                   Tell us about your{" "}
-                  <em className="italic font-light">event.</em>
+                  <em className="italic font-light">enquiry.</em>
                 </>
               }
               lede="The more you share, the sharper our response. We typically reply within two working days."

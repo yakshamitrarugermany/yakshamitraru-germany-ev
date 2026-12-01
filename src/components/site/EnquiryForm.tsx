@@ -381,7 +381,7 @@ export function EnquiryForm({
 
       <div className={gridClass}>
         {/* Required first field: Topic select */}
-        <div className="md:col-span-2">
+        <div className={isHome ? "md:col-span-2" : "md:col-span-2 lg:col-span-1"}>
           <label htmlFor={topicId} className={labelClass}>
             What is your enquiry about?
             <span className={requiredClass}>&nbsp;*</span>
@@ -436,7 +436,7 @@ export function EnquiryForm({
 
         {/* Event question conditional field: Which event? */}
         {topic === "event_question" && hasUpcomingEvents && (
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 lg:col-span-1">
             <label htmlFor={eventSelectId} className={labelClass}>
               Which event?
               <span className={requiredClass}> *</span>
@@ -499,6 +499,7 @@ export function EnquiryForm({
           name: "name",
           required: true,
           autoComplete: "name",
+          className: "lg:col-start-1",
           error: errors.name?.message,
         })}
 
@@ -512,7 +513,7 @@ export function EnquiryForm({
         })}
 
         {/* Phone field with country code selector */}
-        <div className={topic === "hosting" ? "" : "md:col-span-2"}>
+        <div className={topic === "hosting" ? "" : "md:col-span-2 lg:col-span-1"}>
           <label htmlFor={`f-phone-${variant}`} className={labelClass}>
             Phone
             <span className={requiredClass}> *</span>

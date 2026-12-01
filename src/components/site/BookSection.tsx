@@ -12,7 +12,7 @@ export function BookSection({
 }) {
   return (
     <section
-      id="book"
+      id="booking"
       className="relative bg-forest-deep text-cream py-24 md:py-40 overflow-hidden"
     >
       {/* Decorative rays */}
@@ -36,13 +36,13 @@ export function BookSection({
             <br />
             <span className="italic text-saffron">to your stage.</span>
           </h2>
-          <p className="mt-8 text-cream/75 leading-relaxed max-w-md">
+          <p className="mt-8 text-cream/75 leading-relaxed max-w-md md:max-w-none lg:max-w-md">
             Theatres, festivals, universities, embassies and private hosts —
             share a few details and we will come back with programme options and
             a technical rider.
           </p>
 
-          <dl className="mt-12 space-y-6 text-sm">
+          <dl className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-6 md:gap-8 lg:gap-6 text-sm">
             <div>
               <dt className="eyebrow text-saffron/80">Enquiries</dt>
               <dd className="mt-2 font-serif text-xl text-cream">
