@@ -3,7 +3,7 @@
 import { BookSection } from "@/components/site/BookSection";
 import { BrandCard } from "@/components/site/BrandCard";
 import { EmptyState } from "@/components/site/EmptyState";
-import { EventCard } from "@/components/site/EventCard";
+import { EventCard, FeaturedEventCard } from "@/components/site/EventCard";
 import { FilterSelect } from "@/components/site/FilterSelect";
 import { PageHero } from "@/components/site/PageHero";
 import {
@@ -23,7 +23,7 @@ import type {
   PublicEventsWhen,
   UpcomingEventOption,
 } from "@/lib/public-events";
-import { ArrowUpRight, Calendar, Filter, MapPin } from "lucide-react";
+import { Calendar, Filter, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -209,20 +209,23 @@ export default function EventsClient({
               />
             ) : (
               <>
-                {featured && <FeaturedEvent event={featured} />}
+                {featured && <FeaturedEventCard event={featured} />}
                 {restUpcoming.length > 0 && (
                   <div className="mt-12 md:mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
                     {restUpcoming.map((e) => (
                       <EventCard
                         key={e.slug}
                         href={`/events/${e.slug}`}
+                        slug={e.slug}
                         title={e.title}
                         yakshaganaTitle={e.yakshaganaTitle}
-                        date={e.date}
+                        description={e.description}
+                        date={e.dateWithWeekday}
                         city={e.location}
                         venue={e.organizer || undefined}
                         image={e.image}
                         status={e.status}
+                        reservationUrl={e.reservationUrl}
                         artists={e.artists}
                       />
                     ))}
@@ -263,7 +266,7 @@ export default function EventsClient({
               />
             ) : (
               <>
-                <ol className="divide-y divide-forest-deep/10 border-y border-forest-deep/10">
+                <ol className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6">
                   {pastEvents.map((e) => (
                     <PastRow key={e.slug} event={e} />
                   ))}
@@ -310,172 +313,68 @@ function EventsHero() {
   );
 }
 
-function FeaturedEvent({ event }: { event: PublicEventItem }) {
-  const primaryHeading = event.yakshaganaTitle || event.title;
-  const secondaryHeading = event.yakshaganaTitle ? event.title : null;
-  const artistsSummary = formatEventCardArtistsSummary(event.artists);
-  const artistsLabel =
-    event.status === "upcoming"
-      ? "Artists performing"
-      : "Artists who performed";
-
-  return (
-    <article className="group grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 items-stretch">
-      <Link
-        href={`/events/${event.slug}`}
-        aria-hidden="true"
-        tabIndex={-1}
-        className="lg:col-span-7 block relative overflow-hidden rounded-3xl bg-forest-deep media-zoom"
-      >
-        <div className="relative aspect-16/11 lg:aspect-4/3">
-          <Image src={event.image} alt="" fill className="object-cover" />
-        </div>
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-linear-to-t from-forest-deep/70 via-transparent to-transparent"
-        />
-        <div className="absolute top-5 left-5 md:top-6 md:left-6 inline-flex items-center gap-2 rounded-full bg-cream/12 backdrop-blur-md border border-cream/20 px-3 py-1.5 text-[10px] tracking-[0.28em] uppercase text-cream">
-          <span className="h-1.5 w-1.5 rounded-full bg-saffron soft-pulse" />
-          Next up
-        </div>
-        <div className="absolute bottom-5 left-5 md:bottom-8 md:left-8 flex items-center gap-4 text-cream">
-          <div className="grid place-items-center h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-cream text-forest-deep shadow-2xl">
-            <div className="text-center leading-none">
-              <div className="font-mono text-[10px] uppercase text-crimson">
-                {new Date(event.iso).toLocaleString("en-GB", {
-                  month: "short",
-                  timeZone: "UTC",
-                })}
-              </div>
-              <div className="font-serif text-3xl md:text-4xl mt-0.5">
-                {new Date(event.iso).getUTCDate()}
-              </div>
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="eyebrow text-saffron">{event.date}</div>
-          </div>
-        </div>
-      </Link>
-      <div className="lg:col-span-5 flex flex-col justify-center">
-        {event.organizer && (
-          <div className="eyebrow text-crimson">{event.organizer}</div>
-        )}
-        <Link
-          href={`/events/${event.slug}`}
-          className="hover:opacity-80 transition-opacity"
-        >
-          <h3 className="mt-4 font-serif text-4xl md:text-5xl leading-[1.05] text-forest-deep text-balance">
-            {primaryHeading}
-          </h3>
-        </Link>
-        {secondaryHeading && (
-          <p className="mt-3 font-serif text-xl text-forest-deep/75">
-            {secondaryHeading}
-          </p>
-        )}
-        <div className="mt-6 flex items-center gap-2 text-forest-deep/70">
-          <MapPin className="h-4 w-4 text-saffron shrink-0" />
-          <span className="font-serif text-lg">{event.location}</span>
-        </div>
-        {artistsSummary && (
-          <p className="mt-4 text-sm text-forest-deep/70">
-            <span className="font-medium text-forest-deep">
-              {artistsLabel}:
-            </span>{" "}
-            {artistsSummary}
-          </p>
-        )}
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          {event.status === "upcoming" ? (
-            <>
-              {event.reservationUrl && (
-                <Button asChild variant="forest" size="lg">
-                  <a
-                    href={event.reservationUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Reserve seats <ArrowUpRight className="h-4 w-4" />
-                  </a>
-                </Button>
-              )}
-              <Button
-                asChild
-                variant={event.reservationUrl ? "outline-ink" : "forest"}
-                size="lg"
-              >
-                <Link href={`/contact?event=${encodeURIComponent(event.slug)}`}>
-                  Enquire
-                </Link>
-              </Button>
-            </>
-          ) : (
-            <Button asChild variant="forest" size="lg">
-              <Link href="/contact?topic=hosting">
-                Host a performance like this
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
-
 function PastRow({ event }: { event: PublicEventItem }) {
   const primaryHeading = event.yakshaganaTitle || event.title;
   const secondaryHeading = event.yakshaganaTitle ? event.title : null;
   const artistsSummary = formatEventCardArtistsSummary(event.artists);
+  const cityDisplay = event.city || event.location;
 
   return (
-    <li className="group grid grid-cols-1 md:grid-cols-[auto_1fr_1fr_auto] items-center gap-4 md:gap-8 py-5 md:py-7">
-      <Link
-        href={`/events/${event.slug}`}
-        aria-hidden="true"
-        tabIndex={-1}
-        className="relative hidden md:block h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-forest-deep/10"
-      >
-        <Image
-          src={event.image}
-          alt=""
-          fill
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-      </Link>
-      <div className="min-w-0">
-        <div className="font-mono text-xs text-forest-deep/50 tabular-nums">
-          {event.date}
+    <li className="list-none">
+      <article className="group relative flex flex-row items-stretch overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-300 hover:border-saffron-deep/60 hover-lift has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ink has-[a[data-card-link]:focus-visible]:ring-offset-2 has-[a[data-card-link]:focus-visible]:ring-offset-secondary">
+        <div className="relative w-28 sm:w-32 md:w-[40%] lg:w-[42%] shrink-0 self-stretch aspect-4/5 sm:aspect-square md:aspect-auto md:min-h-48 lg:min-h-52 overflow-hidden bg-forest-deep/10">
+          <Image
+            src={event.image}
+            alt=""
+            fill
+            sizes="(max-width: 639px) 112px, (max-width: 767px) 128px, (max-width: 1023px) 40vw, 22vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
         </div>
-        <Link href={`/events/${event.slug}`}>
-          <div className="mt-1 font-serif text-xl md:text-2xl text-forest-deep hover:text-saffron leading-tight truncate transition-colors">
-            {primaryHeading}
+        <div className="flex-1 min-w-0 p-4 sm:p-5 md:p-6 flex flex-col justify-center">
+          <div className="font-mono text-xs text-ink-soft tabular-nums">
+            {event.date}
           </div>
-        </Link>
-        {secondaryHeading && (
-          <div className="font-serif text-sm text-forest-deep/65 truncate mt-0.5">
-            {secondaryHeading}
+          <h3 className="mt-1.5 font-serif text-xl sm:text-2xl leading-tight text-forest-deep text-balance">
+            <Link
+              href={`/events/${event.slug}`}
+              data-card-link=""
+              className="rounded-sm transition-colors group-hover:text-forest focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-10"
+            >
+              {primaryHeading}
+            </Link>
+          </h3>
+          {secondaryHeading && (
+            <p className="mt-1 font-serif text-sm sm:text-base text-forest-deep/85 leading-snug line-clamp-2">
+              {secondaryHeading}
+            </p>
+          )}
+          <div className="mt-3 space-y-1 text-xs sm:text-sm text-ink-soft">
+            {event.organizer && (
+              <div className="font-medium text-forest-deep/85 truncate">
+                {event.organizer}
+              </div>
+            )}
+            {cityDisplay && (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <MapPin
+                  className="h-3.5 w-3.5 text-saffron-deep shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{cityDisplay}</span>
+              </div>
+            )}
           </div>
-        )}
-        {artistsSummary && (
-          <div className="text-xs text-forest-deep/60 mt-1 truncate">
-            <span className="font-medium text-forest-deep/75">
-              Artists who performed:
-            </span>{" "}
-            {artistsSummary}
-          </div>
-        )}
-        <div className="md:hidden text-xs text-forest-deep/60 mt-1">
-          {[event.organizer, event.location].filter(Boolean).join(" · ")}
+          {artistsSummary && (
+            <p className="mt-2.5 text-xs text-ink-soft line-clamp-1">
+              <span className="font-medium text-forest-deep">
+                Artists who performed:
+              </span>{" "}
+              {artistsSummary}
+            </p>
+          )}
         </div>
-      </div>
-      <div className="hidden md:block min-w-0 text-sm text-forest-deep/70">
-        {event.organizer && <div className="truncate">{event.organizer}</div>}
-        <div className="text-xs text-forest-deep/50 mt-1">{event.location}</div>
-      </div>
-      <div className="hidden md:block eyebrow text-forest-deep/40 text-[10px] whitespace-nowrap">
-        Past
-      </div>
+      </article>
     </li>
   );
 }
