@@ -9,6 +9,7 @@ import {
   formatCalendarDateIso,
   formatCalendarDatePublic,
   formatCalendarDateWithWeekday,
+  formatCalendarWeekday,
   getBerlinTodayCalendarDate,
   getUpcomingCountdownLabel,
   sanitizeReservationUrl,
@@ -25,6 +26,8 @@ export interface PublicEventItem {
   slug: string;
   organizer: string;
   title: string;
+  description: string;
+  weekday: string;
   date: string;
   dateWithWeekday: string;
   countdownLabel: string | null;
@@ -114,6 +117,7 @@ type SelectedPublicEventRow = Pick<
   PrismaEvent,
   | "slug"
   | "title"
+  | "description"
   | "yakshaganaTitle"
   | "organisedBy"
   | "eventType"
@@ -155,12 +159,14 @@ export function mapDbEventToEventItem(
     slug: row.slug,
     organizer: organisedBy || "",
     title: row.title,
+    description: row.description?.trim() || "",
     yakshaganaTitle,
     organisedBy,
     artists: row.artists.map((artist) => ({
       name: artist.name.trim(),
       role: artist.role?.trim() || null,
     })),
+    weekday: formatCalendarWeekday(row.startDate),
     date: formatCalendarDatePublic(row.startDate),
     dateWithWeekday: formatCalendarDateWithWeekday(row.startDate),
     countdownLabel: getUpcomingCountdownLabel(row.startDate, todayBerlinDate),
@@ -181,6 +187,7 @@ export function mapDbEventToEventItem(
 const PUBLIC_EVENT_SELECT = {
   slug: true,
   title: true,
+  description: true,
   yakshaganaTitle: true,
   organisedBy: true,
   artists: {

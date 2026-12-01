@@ -218,6 +218,18 @@ const weekdayCalendarDatePartsFormatter = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
+const weekdayOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "long",
+});
+
+/**
+ * Formats only the English weekday name in UTC (e.g. "Saturday").
+ */
+export function formatCalendarWeekday(date: Date): string {
+  return weekdayOnlyFormatter.format(date);
+}
+
 /**
  * Formats a `@db.Date` value with weekday in English using UTC
  * (e.g. "Saturday, 28 November 2026").

@@ -70,6 +70,7 @@ export default async function EventDetailPage({
       <main>
         <EventHero event={event} />
         <DateVenue event={event} />
+        <AboutEventSection description={event.description} />
         {event.artists.length > 0 && (
           <ArtistsSection artists={event.artists} status={event.status} />
         )}
@@ -210,10 +211,11 @@ function DateVenue({ event }: { event: PublicEventItem }) {
             <div className="min-w-0">
               <div className="eyebrow text-forest-deep/60">When</div>
               <h2 className="heading-lg mt-2 text-forest-deep">
-                {event.dateWithWeekday}
+                <span className="block">{event.weekday}</span>
+                <span className="block mt-1">{event.date}</span>
               </h2>
               {event.timeText && (
-                <p className="mt-2 text-base text-forest-deep/80">
+                <p className="mt-3 text-base text-forest-deep/80">
                   {event.timeText}
                 </p>
               )}
@@ -248,6 +250,40 @@ function DateVenue({ event }: { event: PublicEventItem }) {
             </div>
           </div>
         </BrandCard>
+      </div>
+    </Section>
+  );
+}
+
+function splitDescriptionParagraphs(description: string): string[] {
+  return description
+    .split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
+function AboutEventSection({ description }: { description: string }) {
+  const paragraphs = splitDescriptionParagraphs(description);
+  if (paragraphs.length === 0) return null;
+
+  return (
+    <Section tone="cream" id="about-event" className="pt-0">
+      <div className="max-w-3xl">
+        <SectionHeader
+          eyebrow="Overview"
+          title={
+            <>
+              About this <span className="italic">event</span>
+            </>
+          }
+        />
+        <div className="mt-8 space-y-5 text-base md:text-lg text-ink-soft leading-relaxed">
+          {paragraphs.map((paragraph, index) => (
+            <p key={index} className="whitespace-pre-line">
+              {paragraph}
+            </p>
+          ))}
+        </div>
       </div>
     </Section>
   );
@@ -304,22 +340,44 @@ function ArtistsSection({
 }
 
 function ClosingStrip({ event }: { event: PublicEventItem }) {
+  const isUpcoming = event.status === "upcoming";
+
   return (
     <Section tone="forest" size="sm">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-        <div className="max-w-xl">
-          <div className="eyebrow text-saffron">
-            {event.status === "upcoming"
-              ? "Join us"
-              : "Bring Yakshagana to your stage"}
+      <div className="space-y-8 md:space-y-10">
+        {isUpcoming && (
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="max-w-xl">
+              <div className="eyebrow text-saffron">Join us</div>
+              <h2 className="mt-2 font-serif text-2xl md:text-3xl text-cream">
+                Ready to attend or have a question about this event?
+              </h2>
+            </div>
+            <EventActionButtons event={event} />
           </div>
-          <h2 className="mt-2 font-serif text-2xl md:text-3xl text-cream">
-            {event.status === "upcoming"
-              ? "Ready to attend or have a question about this event?"
-              : "Interested in hosting a Yakshagana performance in your city?"}
-          </h2>
+        )}
+
+        <div
+          className={`flex flex-col md:flex-row md:items-center md:justify-between gap-6 ${
+            isUpcoming ? "border-t border-cream/15 pt-8 md:pt-10" : ""
+          }`}
+        >
+          <div className="max-w-xl">
+            <div className="eyebrow text-saffron">
+              Bring Yakshagana to your stage
+            </div>
+            <h2 className="mt-2 font-serif text-2xl md:text-3xl text-cream">
+              Interested in hosting a Yakshagana performance in your city?
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Button asChild variant="saffron" size="pill">
+              <Link href="/contact?topic=hosting">
+                Host a performance like this
+              </Link>
+            </Button>
+          </div>
         </div>
-        <EventActionButtons event={event} />
       </div>
     </Section>
   );
