@@ -1,4 +1,5 @@
 import { AdminInquiryDetail } from "@/components/admin/AdminInquiryDetail";
+import { logDbError } from "@/lib/db-error";
 import { formatBerlinDateTime } from "@/lib/events-utils";
 import { buildWhatsAppInquiryHref, formatPhoneForDisplay } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
@@ -18,18 +19,28 @@ export default async function AdminInquiryDetailPage({
 }) {
   const { id } = await params;
 
-  const inquiry = await prisma.inquiry.findUnique({
-    where: { id },
-    include: {
-      event: {
-        select: {
-          id: true,
-          title: true,
-          slug: true,
+  let inquiry;
+  try {
+    inquiry = await prisma.inquiry.findUnique({
+      where: { id },
+      include: {
+        event: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+          },
         },
       },
-    },
-  });
+    });
+  } catch (err) {
+    logDbError(
+      "admin/inquiries/detail",
+      "Failed to load inquiry from database.",
+      err,
+    );
+    throw new Error("Database unavailable");
+  }
 
   if (!inquiry) {
     notFound();

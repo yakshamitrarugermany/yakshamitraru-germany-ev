@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import type { InquiryStatus } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
+import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
   formatBerlinDateTime,
@@ -24,6 +25,7 @@ import {
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -36,62 +38,95 @@ const inquiryStatusBadgeStyles: Record<InquiryStatus, string> = {
 };
 
 export default async function AdminDashboardPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  const adminName = session?.user.name?.trim() || "Admin";
+  const requestHeaders = await headers();
   const todayBerlinDate = getBerlinTodayCalendarDate();
 
-  const [
-    newInquiriesCount,
-    pendingReviewsCount,
-    upcomingEventsCount,
-    draftEventsCount,
-    latestInquiries,
-    nextEvents,
-  ] = await Promise.all([
-    prisma.inquiry.count({
-      where: { status: "NEW" },
-    }),
-    prisma.testimonial.count({
-      where: { status: "PENDING" },
-    }),
-    prisma.event.count({
-      where: {
-        status: "PUBLISHED",
-        startDate: { gte: todayBerlinDate },
-      },
-    }),
-    prisma.event.count({
-      where: { status: "DRAFT" },
-    }),
-    prisma.inquiry.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        createdAt: true,
-        status: true,
-      },
-    }),
-    prisma.event.findMany({
-      where: {
-        status: "PUBLISHED",
-        startDate: { gte: todayBerlinDate },
-      },
-      orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
-      take: 3,
-      select: {
-        id: true,
-        title: true,
-        eventType: true,
-        startDate: true,
-        city: true,
-      },
-    }),
-  ]);
+  let session;
+  let newInquiriesCount: number;
+  let pendingReviewsCount: number;
+  let upcomingEventsCount: number;
+  let draftEventsCount: number;
+  let latestInquiries: Array<{
+    id: string;
+    name: string;
+    type: keyof typeof INQUIRY_TYPE_LABELS;
+    createdAt: Date;
+    status: InquiryStatus;
+  }>;
+  let nextEvents: Array<{
+    id: string;
+    title: string;
+    eventType: keyof typeof EVENT_TYPE_LABELS;
+    startDate: Date;
+    city: string | null;
+  }>;
+
+  try {
+    [
+      session,
+      newInquiriesCount,
+      pendingReviewsCount,
+      upcomingEventsCount,
+      draftEventsCount,
+      latestInquiries,
+      nextEvents,
+    ] = await Promise.all([
+      auth.api.getSession({
+        headers: requestHeaders,
+      }),
+      prisma.inquiry.count({
+        where: { status: "NEW" },
+      }),
+      prisma.testimonial.count({
+        where: { status: "PENDING" },
+      }),
+      prisma.event.count({
+        where: {
+          status: "PUBLISHED",
+          startDate: { gte: todayBerlinDate },
+        },
+      }),
+      prisma.event.count({
+        where: { status: "DRAFT" },
+      }),
+      prisma.inquiry.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          createdAt: true,
+          status: true,
+        },
+      }),
+      prisma.event.findMany({
+        where: {
+          status: "PUBLISHED",
+          startDate: { gte: todayBerlinDate },
+        },
+        orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+        take: 3,
+        select: {
+          id: true,
+          title: true,
+          eventType: true,
+          startDate: true,
+          city: true,
+        },
+      }),
+    ]);
+  } catch (err) {
+    unstable_rethrow(err);
+    logDbError(
+      "admin/dashboard",
+      "Failed to load dashboard data from database.",
+      err,
+    );
+    throw new Error("Database unavailable");
+  }
+
+  const adminName = session?.user.name?.trim() || "Admin";
 
   const statCards = [
     {

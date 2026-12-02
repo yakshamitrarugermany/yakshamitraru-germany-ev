@@ -3,6 +3,7 @@ import type {
   Prisma,
 } from "@/generated/prisma/client";
 import type { EventType } from "@/generated/prisma/enums";
+import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
   EVENT_TYPE_VALUES,
@@ -16,6 +17,7 @@ import {
   type EventArtistItem,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
+import { cache } from "react";
 
 export type PublicEventsWhen = "all" | "upcoming" | "past";
 
@@ -51,7 +53,6 @@ export interface PublicEventsPageData {
   upcomingEvents: PublicEventItem[];
   pastEvents: PublicEventItem[];
   totalPastCount: number;
-  error: boolean;
 }
 
 export interface NextPerformanceResult {
@@ -96,21 +97,6 @@ export function parseEventTypeParam(
   return EVENT_TYPE_VALUES.includes(value as EventType)
     ? (value as EventType)
     : undefined;
-}
-
-function sanitizeDbErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  return raw
-    .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, "[REDACTED_URL]")
-    .replace(/(password|pwd|secret|token)=[^\s&;"'`]+/gi, "$1=[REDACTED]")
-    .replace(/\b[\w.-]+@[\w.-]+\.\w+\b/g, "[REDACTED_EMAIL]")
-    .slice(0, 300);
-}
-
-function getPrismaErrorCode(err: unknown): string {
-  if (!err || typeof err !== "object") return "";
-  const code = (err as { code?: unknown }).code;
-  return typeof code === "string" ? code : "";
 }
 
 type SelectedPublicEventRow = Pick<
@@ -216,10 +202,11 @@ export async function getPublicEventsPageData(options: {
   const { when, type, pastLimit = PAST_EVENTS_PAGE_SIZE } = options;
 
   if (!process.env.DATABASE_URL?.trim()) {
-    console.error(
-      "[public-events] DATABASE_URL is not configured; cannot load events.",
+    logDbError(
+      "public-events",
+      "DATABASE_URL is not configured; cannot load events.",
     );
-    return { upcomingEvents: [], pastEvents: [], totalPastCount: 0, error: true };
+    throw new Error("Database unavailable");
   }
 
   try {
@@ -272,21 +259,18 @@ export async function getPublicEventsPageData(options: {
         mapDbEventToEventItem(row, todayBerlinDate),
       ),
       totalPastCount,
-      error: false,
     };
   } catch (err) {
-    console.error("[public-events] Failed to load events from database:", {
-      code: getPrismaErrorCode(err) || undefined,
-      message: sanitizeDbErrorMessage(err),
-    });
-    return { upcomingEvents: [], pastEvents: [], totalPastCount: 0, error: true };
+    logDbError("public-events", "Failed to load events from database.", err);
+    throw new Error("Database unavailable");
   }
 }
 
 export async function getNextPublicPerformance(): Promise<NextPerformanceResult> {
   if (!process.env.DATABASE_URL?.trim()) {
-    console.error(
-      "[public-events] DATABASE_URL is not configured; cannot load next performance.",
+    logDbError(
+      "public-events",
+      "DATABASE_URL is not configured; cannot load next performance.",
     );
     return { event: null, error: true };
   }
@@ -308,46 +292,46 @@ export async function getNextPublicPerformance(): Promise<NextPerformanceResult>
       error: false,
     };
   } catch (err) {
-    console.error(
-      "[public-events] Failed to load next performance from database:",
-      {
-        code: getPrismaErrorCode(err) || undefined,
-        message: sanitizeDbErrorMessage(err),
-      },
+    logDbError(
+      "public-events",
+      "Failed to load next performance from database.",
+      err,
     );
     return { event: null, error: true };
   }
 }
 
-export async function getPublicEventBySlug(
-  slug: string,
-): Promise<PublicEventItem | null> {
-  if (!process.env.DATABASE_URL?.trim()) {
-    console.error(
-      "[public-events] DATABASE_URL is not configured; cannot load event detail.",
-    );
-    return null;
-  }
+export const getPublicEventBySlug = cache(
+  async (slug: string): Promise<PublicEventItem | null> => {
+    if (!process.env.DATABASE_URL?.trim()) {
+      logDbError(
+        "public-events",
+        "DATABASE_URL is not configured; cannot load event detail.",
+      );
+      throw new Error("Database unavailable");
+    }
 
-  try {
-    const todayBerlinDate = getBerlinTodayCalendarDate();
-    const row = await prisma.event.findFirst({
-      where: {
-        slug,
-        status: "PUBLISHED",
-      },
-      select: PUBLIC_EVENT_SELECT,
-    });
+    try {
+      const todayBerlinDate = getBerlinTodayCalendarDate();
+      const row = await prisma.event.findFirst({
+        where: {
+          slug,
+          status: "PUBLISHED",
+        },
+        select: PUBLIC_EVENT_SELECT,
+      });
 
-    return row ? mapDbEventToEventItem(row, todayBerlinDate) : null;
-  } catch (err) {
-    console.error("[public-events] Failed to load event detail from database:", {
-      code: getPrismaErrorCode(err) || undefined,
-      message: sanitizeDbErrorMessage(err),
-    });
-    return null;
-  }
-}
+      return row ? mapDbEventToEventItem(row, todayBerlinDate) : null;
+    } catch (err) {
+      logDbError(
+        "public-events",
+        "Failed to load event detail from database.",
+        err,
+      );
+      throw new Error("Database unavailable");
+    }
+  },
+);
 
 export async function getUpcomingPublicEventOptions(): Promise<
   UpcomingEventOption[]
@@ -389,12 +373,10 @@ export async function getUpcomingPublicEventOptions(): Promise<
       };
     });
   } catch (err) {
-    console.error(
-      "[public-events] Failed to load upcoming event options from database:",
-      {
-        code: getPrismaErrorCode(err) || undefined,
-        message: sanitizeDbErrorMessage(err),
-      },
+    logDbError(
+      "public-events",
+      "Failed to load upcoming event options from database.",
+      err,
     );
     return [];
   }

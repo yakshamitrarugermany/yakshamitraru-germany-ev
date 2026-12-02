@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { InquiryStatus, InquiryType } from "@/generated/prisma/enums";
+import { logDbError } from "@/lib/db-error";
 import { formatBerlinDateTime } from "@/lib/events-utils";
 import {
   INQUIRY_STATUS_LABELS,
@@ -92,28 +93,38 @@ export default async function AdminInquiriesPage({
     ? resolved.deleted[0]
     : resolved.deleted;
 
-  const inquiries = await prisma.inquiry.findMany({
-    where: {
-      ...(activeStatus !== "ALL" ? { status: activeStatus } : {}),
-      ...(activeType !== "ALL" ? { type: activeType } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      createdAt: true,
-      type: true,
-      name: true,
-      email: true,
-      phone: true,
-      status: true,
-      event: {
-        select: {
-          id: true,
-          title: true,
+  let inquiries;
+  try {
+    inquiries = await prisma.inquiry.findMany({
+      where: {
+        ...(activeStatus !== "ALL" ? { status: activeStatus } : {}),
+        ...(activeType !== "ALL" ? { type: activeType } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        createdAt: true,
+        type: true,
+        name: true,
+        email: true,
+        phone: true,
+        status: true,
+        event: {
+          select: {
+            id: true,
+            title: true,
+          },
         },
       },
-    },
-  });
+    });
+  } catch (err) {
+    logDbError(
+      "admin/inquiries",
+      "Failed to load inquiries from database.",
+      err,
+    );
+    throw new Error("Database unavailable");
+  }
 
   const isFiltered = activeStatus !== "ALL" || activeType !== "ALL";
 

@@ -1,4 +1,5 @@
 import { AdminEventForm } from "@/components/admin/AdminEventForm";
+import { logDbError } from "@/lib/db-error";
 import { calendarDateToInput } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
 import { ArrowLeft } from "lucide-react";
@@ -17,34 +18,44 @@ export default async function EditAdminEventPage({
 }) {
   const { id } = await params;
 
-  const event = await prisma.event.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      title: true,
-      yakshaganaTitle: true,
-      organisedBy: true,
-      artists: {
-        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-        select: {
-          name: true,
-          role: true,
+  let event;
+  try {
+    event = await prisma.event.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        title: true,
+        yakshaganaTitle: true,
+        organisedBy: true,
+        artists: {
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          select: {
+            name: true,
+            role: true,
+          },
         },
+        slug: true,
+        description: true,
+        eventType: true,
+        startDate: true,
+        timeText: true,
+        reservationUrl: true,
+        venueName: true,
+        address: true,
+        city: true,
+        country: true,
+        bookingRequired: true,
+        status: true,
       },
-      slug: true,
-      description: true,
-      eventType: true,
-      startDate: true,
-      timeText: true,
-      reservationUrl: true,
-      venueName: true,
-      address: true,
-      city: true,
-      country: true,
-      bookingRequired: true,
-      status: true,
-    },
-  });
+    });
+  } catch (err) {
+    logDbError(
+      "admin/events/edit",
+      "Failed to load event from database.",
+      err,
+    );
+    throw new Error("Database unavailable");
+  }
 
   if (!event) {
     notFound();

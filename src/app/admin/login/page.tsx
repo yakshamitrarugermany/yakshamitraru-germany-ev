@@ -1,18 +1,27 @@
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
 import { auth } from "@/lib/auth";
+import { logDbError } from "@/lib/db-error";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Image from "next/image";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Sign in",
 };
 
 export default async function AdminLoginPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const requestHeaders = await headers();
+  let session;
+  try {
+    session = await auth.api.getSession({
+      headers: requestHeaders,
+    });
+  } catch (err) {
+    unstable_rethrow(err);
+    logDbError("admin/login", "Failed to verify session on admin login.", err);
+    throw new Error("Database unavailable");
+  }
 
   if (session && session.user.role === "ADMIN") {
     redirect("/admin");

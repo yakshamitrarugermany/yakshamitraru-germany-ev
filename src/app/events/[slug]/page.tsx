@@ -24,10 +24,21 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const resolvedParams = await params;
-  const e = await getPublicEventBySlug(resolvedParams.slug);
+  let e: PublicEventItem | null;
+  try {
+    e = await getPublicEventBySlug(resolvedParams.slug);
+  } catch {
+    return {
+      title: "Event — Yakshamitraru Germany e.V.",
+    };
+  }
   if (!e) {
     return {
-      title: "Event Not Found — Yakshamitraru Germany e.V.",
+      title: "Page not found — Yakshamitraru Germany e.V.",
+      robots: {
+        index: false,
+        follow: false,
+      },
     };
   }
   const primaryTitle = e.yakshaganaTitle

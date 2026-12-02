@@ -16,7 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function TestimonialsPage() {
-  const { items: testimonials, error } = await getPublicApprovedTestimonials();
+  const { items: testimonials } = await getPublicApprovedTestimonials({
+    throwOnError: true,
+  });
 
   return (
     <>
@@ -37,12 +39,7 @@ export default async function TestimonialsPage() {
       />
 
       <Section tone="cream">
-        {error ? (
-          <EmptyState
-            title="Reviews are temporarily unavailable."
-            description="Please refresh the page in a moment or share your experience below."
-          />
-        ) : testimonials.length === 0 ? (
+        {testimonials.length === 0 ? (
           <EmptyState
             title="No reviews published yet."
             description="Have you attended or hosted a Yakshamitraru performance? Share your experience below."
