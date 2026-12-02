@@ -64,7 +64,6 @@ interface EventsClientProps {
   pastLimit: number;
   when: PublicEventsWhen;
   type?: EventType;
-  loadError?: boolean;
   enquiryEventOptions?: UpcomingEventOption[];
 }
 
@@ -75,7 +74,6 @@ export default function EventsClient({
   pastLimit,
   when,
   type,
-  loadError = false,
   enquiryEventOptions = [],
 }: EventsClientProps) {
   const router = useRouter();
@@ -182,12 +180,7 @@ export default function EventsClient({
               />
               {filterControls}
             </div>
-            {loadError ? (
-              <EmptyState
-                title="Events are temporarily unavailable."
-                description="Please refresh the page in a moment or get in touch with us directly."
-              />
-            ) : upcomingEvents.length === 0 ? (
+            {upcomingEvents.length === 0 ? (
               <EmptyState
                 title={
                   type
@@ -250,12 +243,7 @@ export default function EventsClient({
               />
               {!showUpcoming && filterControls}
             </div>
-            {loadError ? (
-              <EmptyState
-                title="Past events are temporarily unavailable."
-                description="Please refresh the page in a moment."
-              />
-            ) : pastEvents.length === 0 ? (
+            {pastEvents.length === 0 ? (
               <EmptyState
                 title={
                   type

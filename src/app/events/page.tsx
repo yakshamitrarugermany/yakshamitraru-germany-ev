@@ -40,7 +40,7 @@ export default async function EventsPage({
   const type = parseEventTypeParam(resolvedSearchParams.type);
   const pastLimit = parsePastLimitParam(resolvedSearchParams.past);
 
-  const [{ upcomingEvents, pastEvents, totalPastCount, error }, enquiryEventOptions] =
+  const [{ upcomingEvents, pastEvents, totalPastCount }, enquiryEventOptions] =
     await Promise.all([
       getPublicEventsPageData({ when, type, pastLimit }),
       getUpcomingPublicEventOptions(),
@@ -54,7 +54,6 @@ export default async function EventsPage({
       pastLimit={pastLimit}
       when={when}
       type={type}
-      loadError={error}
       enquiryEventOptions={enquiryEventOptions}
     />
   );

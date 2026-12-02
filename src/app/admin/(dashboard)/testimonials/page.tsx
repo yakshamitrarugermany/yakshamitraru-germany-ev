@@ -3,6 +3,7 @@ import {
   type AdminTestimonialItem,
 } from "@/components/admin/AdminTestimonialsManager";
 import type { TestimonialStatus } from "@/generated/prisma/enums";
+import { logDbError } from "@/lib/db-error";
 import { formatBerlinDateTime } from "@/lib/events-utils";
 import { normalizeTestimonialLanguage } from "@/lib/public-testimonials";
 import { prisma } from "@/lib/prisma";
@@ -28,20 +29,33 @@ export default async function AdminTestimonialsPage({
   const resolved = await searchParams;
   const requestedTab = parseTabParam(resolved.tab);
 
-  const [pendingRows, approvedRows, rejectedRows] = await Promise.all([
-    prisma.testimonial.findMany({
-      where: { status: "PENDING" },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.testimonial.findMany({
-      where: { status: "APPROVED" },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-    }),
-    prisma.testimonial.findMany({
-      where: { status: "REJECTED" },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
+  let pendingRows;
+  let approvedRows;
+  let rejectedRows;
+
+  try {
+    [pendingRows, approvedRows, rejectedRows] = await Promise.all([
+      prisma.testimonial.findMany({
+        where: { status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.testimonial.findMany({
+        where: { status: "APPROVED" },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      }),
+      prisma.testimonial.findMany({
+        where: { status: "REJECTED" },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+  } catch (err) {
+    logDbError(
+      "admin/testimonials",
+      "Failed to load testimonials from database.",
+      err,
+    );
+    throw new Error("Database unavailable");
+  }
 
   const toItem = (row: (typeof pendingRows)[number]): AdminTestimonialItem => ({
     id: row.id,

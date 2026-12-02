@@ -1,3 +1,4 @@
+import { logDbError } from "@/lib/db-error";
 import { prisma } from "@/lib/prisma";
 import {
   normalizeTestimonialLanguage,
@@ -17,22 +18,18 @@ export interface PublicTestimonialsResult {
   error: boolean;
 }
 
-function sanitizeDbErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  return raw
-    .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, "[REDACTED_URL]")
-    .replace(/(password|pwd|secret|token)=[^\s&;"'`]+/gi, "$1=[REDACTED]")
-    .replace(/\b[\w.-]+@[\w.-]+\.\w+\b/g, "[REDACTED_EMAIL]")
-    .slice(0, 300);
-}
-
 export async function getPublicApprovedTestimonials(options?: {
   limit?: number;
+  throwOnError?: boolean;
 }): Promise<PublicTestimonialsResult> {
   if (!process.env.DATABASE_URL?.trim()) {
-    console.error(
-      "[public-testimonials] DATABASE_URL is not configured; cannot load testimonials.",
+    logDbError(
+      "public-testimonials",
+      "DATABASE_URL is not configured; cannot load testimonials.",
     );
+    if (options?.throwOnError) {
+      throw new Error("Database unavailable");
+    }
     return { items: [], error: true };
   }
 
@@ -69,10 +66,14 @@ export async function getPublicApprovedTestimonials(options?: {
 
     return { items, error: false };
   } catch (err) {
-    console.error(
-      "[public-testimonials] Failed to load approved testimonials from database:",
-      sanitizeDbErrorMessage(err),
+    logDbError(
+      "public-testimonials",
+      "Failed to load approved testimonials from database.",
+      err,
     );
+    if (options?.throwOnError) {
+      throw new Error("Database unavailable");
+    }
     return { items: [], error: true };
   }
 }

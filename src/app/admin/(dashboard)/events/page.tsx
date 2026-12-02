@@ -5,6 +5,7 @@ import {
 import { AdminFlashToast } from "@/components/admin/AdminFlashToast";
 import { Button } from "@/components/ui/button";
 import type { PostStatus } from "@/generated/prisma/enums";
+import { logDbError } from "@/lib/db-error";
 import {
   formatCalendarDateShort,
   getBerlinTodayCalendarDate,
@@ -82,26 +83,32 @@ export default async function AdminEventsPage({
 
   const todayBerlinDate = getBerlinTodayCalendarDate();
 
-  const dbEvents = await prisma.event.findMany({
-    where: {
-      ...(activeStatus === "ALL" ? {} : { status: activeStatus }),
-      ...(activeWhen === "upcoming"
-        ? { startDate: { gte: todayBerlinDate } }
-        : activeWhen === "past"
-          ? { startDate: { lt: todayBerlinDate } }
-          : {}),
-    },
-    orderBy: { startDate: activeWhen === "upcoming" ? "asc" : "desc" },
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      eventType: true,
-      startDate: true,
-      city: true,
-      status: true,
-    },
-  });
+  let dbEvents;
+  try {
+    dbEvents = await prisma.event.findMany({
+      where: {
+        ...(activeStatus === "ALL" ? {} : { status: activeStatus }),
+        ...(activeWhen === "upcoming"
+          ? { startDate: { gte: todayBerlinDate } }
+          : activeWhen === "past"
+            ? { startDate: { lt: todayBerlinDate } }
+            : {}),
+      },
+      orderBy: { startDate: activeWhen === "upcoming" ? "asc" : "desc" },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        eventType: true,
+        startDate: true,
+        city: true,
+        status: true,
+      },
+    });
+  } catch (err) {
+    logDbError("admin/events", "Failed to load events from database.", err);
+    throw new Error("Database unavailable");
+  }
 
   const rows: AdminEventRow[] = dbEvents.map((event) => ({
     id: event.id,
