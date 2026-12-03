@@ -1,11 +1,14 @@
 import { AdminPlaceholder } from "@/components/admin/AdminPlaceholder";
+import { requireAdmin } from "@/lib/require-admin";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Media",
 };
 
-export default function AdminMediaPage() {
+export default async function AdminMediaPage() {
+  await requireAdmin();
+
   return (
     <AdminPlaceholder
       section="Media"

@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import type { InquiryStatus } from "@/generated/prisma/enums";
-import { auth } from "@/lib/auth";
 import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
@@ -13,6 +12,7 @@ import {
   INQUIRY_TYPE_LABELS,
 } from "@/lib/inquiries-utils";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import { cn } from "@/lib/utils";
 import {
   ArrowRight,
@@ -23,9 +23,7 @@ import {
   Plus,
 } from "lucide-react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -38,10 +36,9 @@ const inquiryStatusBadgeStyles: Record<InquiryStatus, string> = {
 };
 
 export default async function AdminDashboardPage() {
-  const requestHeaders = await headers();
+  const session = await requireAdmin();
   const todayBerlinDate = getBerlinTodayCalendarDate();
 
-  let session;
   let newInquiriesCount: number;
   let pendingReviewsCount: number;
   let upcomingEventsCount: number;
@@ -63,7 +60,6 @@ export default async function AdminDashboardPage() {
 
   try {
     [
-      session,
       newInquiriesCount,
       pendingReviewsCount,
       upcomingEventsCount,
@@ -71,9 +67,6 @@ export default async function AdminDashboardPage() {
       latestInquiries,
       nextEvents,
     ] = await Promise.all([
-      auth.api.getSession({
-        headers: requestHeaders,
-      }),
       prisma.inquiry.count({
         where: { status: "NEW" },
       }),
@@ -117,7 +110,6 @@ export default async function AdminDashboardPage() {
       }),
     ]);
   } catch (err) {
-    unstable_rethrow(err);
     logDbError(
       "admin/dashboard",
       "Failed to load dashboard data from database.",
@@ -126,7 +118,7 @@ export default async function AdminDashboardPage() {
     throw new Error("Database unavailable");
   }
 
-  const adminName = session?.user.name?.trim() || "Admin";
+  const adminName = session.user.name?.trim() || "Admin";
 
   const statCards = [
     {

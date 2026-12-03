@@ -7,6 +7,7 @@ import { logDbError } from "@/lib/db-error";
 import { formatBerlinDateTime } from "@/lib/events-utils";
 import { normalizeTestimonialLanguage } from "@/lib/public-testimonials";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -26,6 +27,8 @@ export default async function AdminTestimonialsPage({
 }: {
   searchParams: Promise<{ tab?: string | string[] }>;
 }) {
+  await requireAdmin();
+
   const resolved = await searchParams;
   const requestedTab = parseTabParam(resolved.tab);
 

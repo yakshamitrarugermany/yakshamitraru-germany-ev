@@ -3,6 +3,7 @@ import { logDbError } from "@/lib/db-error";
 import { formatBerlinDateTime } from "@/lib/events-utils";
 import { buildWhatsAppInquiryHref, formatPhoneForDisplay } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -17,6 +18,8 @@ export default async function AdminInquiryDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdmin();
+
   const { id } = await params;
 
   let inquiry;

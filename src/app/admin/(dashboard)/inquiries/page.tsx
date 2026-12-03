@@ -19,6 +19,7 @@ import {
 } from "@/lib/inquiries-utils";
 import { buildWhatsAppInquiryHref, formatPhoneForDisplay } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import { cn } from "@/lib/utils";
 import { Eye, Mail, MessageCircle, Phone } from "lucide-react";
 import type { Metadata } from "next";
@@ -86,6 +87,8 @@ export default async function AdminInquiriesPage({
     deleted?: string | string[];
   }>;
 }) {
+  await requireAdmin();
+
   const resolved = await searchParams;
   const activeStatus = parseStatusFilter(resolved.status);
   const activeType = parseTypeFilter(resolved.type);
