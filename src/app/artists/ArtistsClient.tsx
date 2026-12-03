@@ -80,7 +80,7 @@ export default function ArtistsClient() {
             title={
               <>
                 Meet the <em className="italic font-light">Yakshamitraru</em>{" "}
-                ensemble.
+                team.
               </>
             }
           />

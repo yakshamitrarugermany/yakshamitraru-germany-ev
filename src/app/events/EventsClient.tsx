@@ -233,7 +233,7 @@ export default function EventsClient({
           <Section tone="muted" id="past">
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12 md:mb-16">
               <SectionHeader
-                eyebrow="Archive"
+                eyebrow="Past"
                 title={
                   <>
                     Past <span className="italic">events</span>
