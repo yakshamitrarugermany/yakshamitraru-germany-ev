@@ -2,6 +2,7 @@ import { AdminEventForm } from "@/components/admin/AdminEventForm";
 import { logDbError } from "@/lib/db-error";
 import { calendarDateToInput } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,6 +17,8 @@ export default async function EditAdminEventPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdmin();
+
   const { id } = await params;
 
   let event;

@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/admin/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -92,16 +93,14 @@ export function AdminLoginForm() {
         >
           Password
         </label>
-        <input
+        <PasswordInput
           id="admin-password"
-          type="password"
           autoComplete="current-password"
           placeholder="••••••••••••"
           aria-invalid={errors.password ? true : undefined}
           aria-describedby={
             errors.password ? "admin-password-error" : undefined
           }
-          className="w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-forest-deep focus:outline-none transition-colors"
           {...register("password")}
         />
         {errors.password && (

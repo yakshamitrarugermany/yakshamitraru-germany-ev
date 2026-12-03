@@ -13,6 +13,7 @@ import {
   POST_STATUS_VALUES,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/require-admin";
 import { cn } from "@/lib/utils";
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
@@ -74,6 +75,8 @@ export default async function AdminEventsPage({
     saved?: string | string[];
   }>;
 }) {
+  await requireAdmin();
+
   const resolved = await searchParams;
   const activeWhen = parseWhenFilter(resolved.when);
   const activeStatus = parseStatusFilter(resolved.status);

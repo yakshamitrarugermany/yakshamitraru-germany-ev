@@ -1,4 +1,5 @@
 import { AdminEventForm } from "@/components/admin/AdminEventForm";
+import { requireAdmin } from "@/lib/require-admin";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,7 +8,9 @@ export const metadata: Metadata = {
   title: "New Event",
 };
 
-export default function NewAdminEventPage() {
+export default async function NewAdminEventPage() {
+  await requireAdmin();
+
   return (
     <section className="space-y-6 max-w-3xl">
       <div>

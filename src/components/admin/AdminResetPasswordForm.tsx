@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/admin/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -161,16 +162,14 @@ export function AdminResetPasswordForm({
         >
           New password
         </label>
-        <input
+        <PasswordInput
           id="reset-new-password"
-          type="password"
           autoComplete="new-password"
           placeholder="At least 12 characters"
           aria-invalid={errors.newPassword ? true : undefined}
           aria-describedby={
             errors.newPassword ? "reset-new-password-error" : undefined
           }
-          className="w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-forest-deep focus:outline-none transition-colors"
           {...register("newPassword")}
         />
         {errors.newPassword && (
@@ -190,16 +189,14 @@ export function AdminResetPasswordForm({
         >
           Confirm new password
         </label>
-        <input
+        <PasswordInput
           id="reset-confirm-password"
-          type="password"
           autoComplete="new-password"
           placeholder="Repeat your new password"
           aria-invalid={errors.confirmPassword ? true : undefined}
           aria-describedby={
             errors.confirmPassword ? "reset-confirm-password-error" : undefined
           }
-          className="w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-forest-deep focus:outline-none transition-colors"
           {...register("confirmPassword")}
         />
         {errors.confirmPassword && (

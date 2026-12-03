@@ -89,7 +89,7 @@ export default function OurJourneyPage() {
             costume wearing and make-up. Thereby, Yakshagana was successfully
             introduced for the first time by the expats in Europe.
           </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed">
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
             The duo performed Yakshagana &quot;Babruvahana KaLaga&quot; (Along
             with a supporting character by Loukya Balasubramaniam) which
             received standing applause from the audience and the door to
@@ -98,31 +98,47 @@ export default function OurJourneyPage() {
             and a group formed under the name
             <strong>Yakshamitraru</strong>.
           </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed">
-            After which, in 2021 Apurva Beleyur was invited to Paris, France by
-            the France Kannada Balaga for a Yakshagana Performance. As his
-            friend was not residing in Europe, Apurva Beleyur trained Madhushree
-            Devaraj and took Yakshagana to France under the name{" "}
-            <strong>Yakshamitraru Germany</strong>,{" "}
-            <em className="italic">thereby laying the foundation stone.</em>
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed">
-            After the successful performances, Apurva Beleyur initiated,
-            conceptualized, named and financed{" "}
-            <strong>Yakshamitraru Germany </strong>and planned the play
-            &quot;Jatayu Moksha&quot; and called upon interested theatre
-            background artists in Germany. Through which Shashidhar Nairy,
-            Sushma Ravindra and a friend joined the Team and later on Shrihari
-            Hosamane and Prateek Hegde Bengle contacted Apurva Beleyur and
-            completed the Team.
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            In 2021, while Europe was slowly healing from the Corona pandemic,
+            Yakshagana began to bloom – far beyond the borders of Germany.
           </p>
           <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            Until 2024, Yakshamitraru Germany was the only recognised and
-            established Yakshagana &quot;Team&quot; operated in Europe. From
-            2021 till 2026, Yakshagana was introduced and performed by the team
-            in Germany, France, Sweden, The Netherlands, Poland, Switzerland,
-            Spain, Denmark and Finland.{" "}
-            <strong>
+            Apurva Beleyur was invited to Paris, France by the France Kannada
+            Balaga for a Yakshagana Performance. As his friend was not residing
+            in Europe, Apurva Beleyur trained Madhushree Devaraj and took
+            Yakshagana to France under the name{" "}
+            <strong>Yakshamitraru Germany</strong>. He also created the
+            team&apos;s official logo,{" "}
+            <em className="italic font-medium">
+              thereby laying the foundation stone.
+            </em>{" "}
+            for what would grow into
+            <strong>Yakshamitraru Germany</strong>.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            After the successful performances, Apurva Beleyur initiated, led,
+            conceptualized, named and majorly financed{" "}
+            <strong>Yakshamitraru Germany </strong>and called upon interested
+            theatre background artists in Germany to expand the team. Through
+            which Shashidhar Nairy, Sushma Ravindra got introduced. Later on,
+            the friend joined back to the newly formed team{" "}
+            <strong>Yakshamitraru Germany</strong>. Under Apurva Beleyur’s
+            guidance, the team played Yakshagana &quot;Jatayu Moksha&quot; in
+            Frankfurt, Germany. Afterwards Shrihari Hosamane and Prateek Hegde
+            Bengle contacted Apurva Beleyur and completed the Team.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            Until 2024, <strong>Yakshamitraru Germany </strong>was the only
+            recognised and established Yakshagana &quot;Team&quot; operated in
+            Europe by expats.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            From 2021 till 2026, Yakshagana was introduced and performed by the
+            team in Germany, France, Sweden, The Netherlands, Poland,
+            Switzerland, Spain, Denmark and Finland.
+          </p>
+          <p className="mt-4 text-base md:text-lg leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            <strong className="bg-[radial-gradient(ellipse_at_70%_40%,#5a0d18_0%,#2a060b_55%,#1a0308_100%)] bg-clip-text text-transparent">
               Yakshamitraru Germany created the Yakshagana wave in Europe.
             </strong>
           </p>
