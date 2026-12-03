@@ -4,6 +4,7 @@ import { logDbError } from "@/lib/db-error";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Image from "next/image";
+import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -46,6 +47,15 @@ export default async function AdminLoginPage() {
         </div>
 
         <AdminLoginForm />
+
+        <div className="mt-5 text-center">
+          <Link
+            href="/admin/forgot-password"
+            className="text-sm text-ink-soft hover:text-forest-deep underline-offset-4 hover:underline transition-colors"
+          >
+            Forgot password?
+          </Link>
+        </div>
       </div>
     </main>
   );

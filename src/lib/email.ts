@@ -1,6 +1,8 @@
 import { InquiryConfirmationEmail } from "@/emails/InquiryConfirmationEmail";
 import { InquiryNotificationEmail } from "@/emails/InquiryNotificationEmail";
+import { PasswordResetEmail } from "@/emails/PasswordResetEmail";
 import type { InquiryType } from "@/generated/prisma/enums";
+import { getAppBaseUrl } from "@/lib/app-url";
 import {
   INQUIRY_TYPE_LABELS,
   stripHeaderLineBreaks,
@@ -22,15 +24,6 @@ export interface InquiryEmailPayload {
   expectedAudience?: string | null;
   linkedEventTitle?: string | null;
   message: string;
-}
-
-function getAppBaseUrl(): string {
-  const configured = process.env.BETTER_AUTH_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL.replace(/\/+$/, "")}`;
-  }
-  return "http://localhost:3000";
 }
 
 export async function sendInquiryEmails(
@@ -140,4 +133,60 @@ export async function sendInquiryEmails(
   }
 
   return { skipped: false, confirmationSent, notificationSent };
+}
+
+export interface PasswordResetEmailPayload {
+  to: string;
+  name: string;
+  resetUrl: string;
+}
+
+export async function sendPasswordResetEmail(
+  payload: PasswordResetEmailPayload,
+): Promise<{ sent: boolean; skipped: boolean }> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
+
+  if (!apiKey || !fromEmail) {
+    console.warn(
+      "[email] Skipping password reset email: RESEND_API_KEY or RESEND_FROM_EMAIL is not configured.",
+    );
+    return { sent: false, skipped: true };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const safeName = stripHeaderLineBreaks(payload.name) || "Admin";
+    const emailElement = PasswordResetEmail({
+      name: safeName,
+      resetUrl: payload.resetUrl,
+    });
+    const [html, text] = await Promise.all([
+      render(emailElement),
+      render(emailElement, { plainText: true }),
+    ]);
+
+    const { error } = await resend.emails.send({
+      from: fromEmail,
+      to: payload.to,
+      subject: "Reset your admin password — Yakshamitraru Germany e.V.",
+      html,
+      text,
+    });
+
+    if (error) {
+      console.error("[email] Failed to send password reset email.", {
+        name: error.name,
+        statusCode: error.statusCode,
+      });
+      return { sent: false, skipped: false };
+    }
+
+    return { sent: true, skipped: false };
+  } catch (err) {
+    console.error("[email] Unexpected error sending password reset email.", {
+      errorName: err instanceof Error ? err.name : "UnknownError",
+    });
+    return { sent: false, skipped: false };
+  }
 }
