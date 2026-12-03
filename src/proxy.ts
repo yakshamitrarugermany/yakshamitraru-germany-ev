@@ -60,6 +60,26 @@ function isValidBasicAuth(
   return userMatches && passwordMatches;
 }
 
+const PUBLIC_ADMIN_PATHS = [
+  "/admin/login",
+  "/admin/forgot-password",
+  "/admin/reset-password",
+] as const;
+
+function isPublicAdminPath(pathname: string): boolean {
+  return PUBLIC_ADMIN_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
+
+function isResetPasswordPath(pathname: string): boolean {
+  return (
+    pathname === "/admin/reset-password" ||
+    pathname.startsWith("/admin/reset-password/") ||
+    pathname.startsWith("/api/auth/reset-password/")
+  );
+}
+
 export function proxy(request: NextRequest) {
   const previewPassword = process.env.PREVIEW_PASSWORD;
   if (previewPassword) {
@@ -79,8 +99,12 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) {
-      return NextResponse.next();
+    if (isPublicAdminPath(pathname)) {
+      const response = NextResponse.next();
+      if (isResetPasswordPath(pathname)) {
+        response.headers.set("Referrer-Policy", "no-referrer");
+      }
+      return response;
     }
 
     const sessionCookie = getSessionCookie(request);
@@ -89,7 +113,11 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (isResetPasswordPath(pathname)) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return response;
 }
 
 export const config = {
