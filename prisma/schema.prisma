@@ -59,6 +59,11 @@ enum TestimonialStatus {
   REJECTED
 }
 
+enum TestimonialSource {
+  WEBSITE
+  ADMIN
+}
+
 model Testimonial {
   id           String            @id @default(cuid())
   name         String
@@ -72,6 +77,7 @@ model Testimonial {
   text         String
   consentGiven Boolean
   status       TestimonialStatus @default(PENDING)
+  source       TestimonialSource @default(WEBSITE)
   sortOrder    Int               @default(0)
   createdAt    DateTime          @default(now())
 

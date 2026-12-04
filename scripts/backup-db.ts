@@ -68,6 +68,7 @@ const TESTIMONIAL_COLUMNS = [
   "text",
   "consentGiven",
   "status",
+  "source",
   "sortOrder",
   "createdAt",
 ] as const;
@@ -242,6 +243,22 @@ async function tableExistsInDatabase(tableName: string): Promise<boolean> {
   return Boolean(rows[0]?.exists);
 }
 
+async function columnExistsInDatabase(
+  tableName: string,
+  columnName: string,
+): Promise<boolean> {
+  const rows = await prisma.$queryRaw<Array<{ exists: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = ${tableName}
+        AND column_name = ${columnName}
+    ) AS "exists"
+  `;
+  return Boolean(rows[0]?.exists);
+}
+
 function buildReadmeText(options: {
   createdAt: Date;
   summaries: ExportSummaryItem[];
@@ -353,8 +370,33 @@ async function main() {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
 
+  const hasTestimonialSource = await columnExistsInDatabase(
+    "Testimonial",
+    "source",
+  );
+  const testimonialColumns = hasTestimonialSource
+    ? TESTIMONIAL_COLUMNS
+    : TESTIMONIAL_COLUMNS.filter((col) => col !== "source");
+
   const testimonials = await prisma.testimonial.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      affiliation: true,
+      role: true,
+      event: true,
+      city: true,
+      country: true,
+      language: true,
+      text: true,
+      consentGiven: true,
+      status: true,
+      ...(hasTestimonialSource ? { source: true } : {}),
+      sortOrder: true,
+      createdAt: true,
+    },
   });
 
   const inquiries = includeInquiries
@@ -378,7 +420,7 @@ async function main() {
   writeTableFiles(backupDir, "Media", media, MEDIA_COLUMNS);
   summaries.push({ table: "Media", count: media.length });
 
-  writeTableFiles(backupDir, "Testimonial", testimonials, TESTIMONIAL_COLUMNS);
+  writeTableFiles(backupDir, "Testimonial", testimonials, testimonialColumns);
   summaries.push({ table: "Testimonial", count: testimonials.length });
 
   if (inquiries !== null) {

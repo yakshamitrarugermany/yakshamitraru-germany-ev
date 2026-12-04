@@ -1,10 +1,9 @@
 "use client";
 
 import {
-  approveTestimonialAction,
   deleteTestimonialAction,
   moveTestimonialAction,
-  rejectTestimonialAction,
+  setTestimonialStatusAction,
   updateTestimonialDetailsAction,
 } from "@/app/admin/(dashboard)/testimonials/actions";
 import { TESTIMONIAL_ROLES } from "@/app/testimonials/schema";
@@ -26,25 +25,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { TestimonialStatus } from "@/generated/prisma/enums";
+import type {
+  TestimonialSource,
+  TestimonialStatus,
+} from "@/generated/prisma/enums";
 import { showAdminErrorToast, showAdminSuccessToast } from "@/lib/admin-toast";
 import {
   TESTIMONIAL_LANGUAGES,
   TESTIMONIAL_LANGUAGE_LABELS,
+  TESTIMONIAL_STATUS_BADGE_STYLES,
+  TESTIMONIAL_STATUS_LABELS,
+  TESTIMONIAL_STATUS_VALUES,
   type TestimonialLang,
 } from "@/lib/testimonials-types";
 import { cn } from "@/lib/utils";
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   Check,
-  EyeOff,
+  FileEdit,
+  Globe,
   Loader2,
   Mail,
   MessageSquareQuote,
   Pencil,
   Trash2,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -61,14 +67,15 @@ export interface AdminTestimonialItem {
   language: TestimonialLang;
   text: string;
   status: TestimonialStatus;
+  source: TestimonialSource;
   sortOrder: number;
   createdAtLabel: string;
 }
 
 interface AdminTestimonialsManagerProps {
-  pending: AdminTestimonialItem[];
-  approved: AdminTestimonialItem[];
-  rejected: AdminTestimonialItem[];
+  drafts: AdminTestimonialItem[];
+  published: AdminTestimonialItem[];
+  archived: AdminTestimonialItem[];
   initialTab: TestimonialStatus;
 }
 
@@ -81,34 +88,32 @@ interface EditDetailsDraft {
   language: TestimonialLang;
 }
 
-const TAB_CONFIG: Array<{
-  status: TestimonialStatus;
-  label: string;
-  emptyTitle: string;
-  emptyDescription: string;
-}> = [
-  {
-    status: "PENDING",
-    label: "Pending",
-    emptyTitle: "No pending reviews",
+const TAB_EMPTY_STATES: Record<
+  TestimonialStatus,
+  { emptyTitle: string; emptyDescription: string }
+> = {
+  PENDING: {
+    emptyTitle: "No draft reviews",
     emptyDescription:
-      "New audience and host reviews submitted through the website will wait here for moderation.",
+      "New website submissions and reviews moved to draft will appear here before publishing.",
   },
-  {
-    status: "APPROVED",
-    label: "Approved",
-    emptyTitle: "No approved reviews yet",
+  APPROVED: {
+    emptyTitle: "No published reviews yet",
     emptyDescription:
-      "Approve pending reviews to publish them on the public testimonials page and control their order here.",
+      "Publish draft reviews to show them on the website and control their display order here.",
   },
-  {
-    status: "REJECTED",
-    label: "Rejected",
-    emptyTitle: "No rejected reviews",
+  REJECTED: {
+    emptyTitle: "No archived reviews",
     emptyDescription:
-      "Rejected or unpublished reviews appear here until you approve or permanently delete them.",
+      "Archived reviews are hidden from the website until you publish, move them back to draft, or permanently delete them.",
   },
-];
+};
+
+const TAB_CONFIG = TESTIMONIAL_STATUS_VALUES.map((status) => ({
+  status,
+  label: TESTIMONIAL_STATUS_LABELS[status],
+  ...TAB_EMPTY_STATES[status],
+}));
 
 function isLongReview(text: string): boolean {
   if (text.length > 240) return true;
@@ -124,9 +129,9 @@ function normalizeRoleForSelect(role: string | null): string {
 }
 
 export function AdminTestimonialsManager({
-  pending,
-  approved,
-  rejected,
+  drafts,
+  published,
+  archived,
   initialTab,
 }: AdminTestimonialsManagerProps) {
   const router = useRouter();
@@ -135,9 +140,9 @@ export function AdminTestimonialsManager({
   const [busyAction, setBusyAction] = useState<{
     id: string;
     action:
-      | "approve"
-      | "reject"
-      | "unpublish"
+      | "publish"
+      | "draft"
+      | "archive"
       | "up"
       | "down"
       | "delete"
@@ -157,7 +162,7 @@ export function AdminTestimonialsManager({
     preferred: "up" | "down";
   } | null>(null);
 
-  const approvedOrderKey = approved.map((item) => item.id).join(",");
+  const publishedOrderKey = published.map((item) => item.id).join(",");
 
   useEffect(() => {
     const pendingFocus = pendingFocusRef.current;
@@ -178,18 +183,18 @@ export function AdminTestimonialsManager({
         fallbackBtn.focus();
       }
     });
-  }, [approvedOrderKey]);
+  }, [publishedOrderKey]);
 
   const counts: Record<TestimonialStatus, number> = {
-    PENDING: pending.length,
-    APPROVED: approved.length,
-    REJECTED: rejected.length,
+    PENDING: drafts.length,
+    APPROVED: published.length,
+    REJECTED: archived.length,
   };
 
   const itemsByStatus: Record<TestimonialStatus, AdminTestimonialItem[]> = {
-    PENDING: pending,
-    APPROVED: approved,
-    REJECTED: rejected,
+    PENDING: drafts,
+    APPROVED: published,
+    REJECTED: archived,
   };
 
   const visibleItems = itemsByStatus[activeTab];
@@ -283,48 +288,33 @@ export function AdminTestimonialsManager({
     }
   }
 
-  async function handleApprove(item: AdminTestimonialItem) {
-    setBusyAction({ id: item.id, action: "approve" });
-    try {
-      const result = await approveTestimonialAction(item.id);
-      if (result.success) {
-        showAdminSuccessToast("Review approved.", "admin-testimonial-approve");
-        router.refresh();
-      } else {
-        showAdminErrorToast(result.error, "admin-testimonial-approve-error");
-      }
-    } catch {
-      showAdminErrorToast(
-        "Could not approve the review right now. Please try again.",
-        "admin-testimonial-approve-error",
-      );
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleRejectOrUnpublish(
+  async function handleStatusChange(
     item: AdminTestimonialItem,
-    mode: "reject" | "unpublish",
+    nextStatus: TestimonialStatus,
+    action: "publish" | "draft" | "archive",
   ) {
-    setBusyAction({ id: item.id, action: mode });
+    setBusyAction({ id: item.id, action });
     try {
-      const result = await rejectTestimonialAction(item.id);
+      const result = await setTestimonialStatusAction(item.id, nextStatus);
       if (result.success) {
-        showAdminSuccessToast(
-          mode === "unpublish" ? "Review unpublished." : "Review rejected.",
-          mode === "unpublish"
-            ? "admin-testimonial-unpublish"
-            : "admin-testimonial-reject",
-        );
+        if (editingId === item.id) {
+          cancelEditingDetails();
+        }
+        const successMessage =
+          action === "publish"
+            ? "Review published."
+            : action === "draft"
+              ? "Review moved to draft."
+              : "Review archived.";
+        showAdminSuccessToast(successMessage, `admin-testimonial-${action}`);
         router.refresh();
       } else {
-        showAdminErrorToast(result.error, "admin-testimonial-reject-error");
+        showAdminErrorToast(result.error, `admin-testimonial-${action}-error`);
       }
     } catch {
       showAdminErrorToast(
-        "Could not update the review right now. Please try again.",
-        "admin-testimonial-reject-error",
+        "Could not update the review status right now. Please try again.",
+        `admin-testimonial-${action}-error`,
       );
     } finally {
       setBusyAction(null);
@@ -490,6 +480,24 @@ export function AdminTestimonialsManager({
                         <h3 className="font-serif text-xl text-forest-deep truncate">
                           {item.name}
                         </h3>
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                            TESTIMONIAL_STATUS_BADGE_STYLES[item.status],
+                          )}
+                        >
+                          {TESTIMONIAL_STATUS_LABELS[item.status]}
+                        </span>
+                        {item.status === "PENDING" &&
+                          item.source === "WEBSITE" && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-forest-deep/20 bg-secondary px-2.5 py-0.5 text-xs font-medium text-forest-deep">
+                              <Globe
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              New from website
+                            </span>
+                          )}
                       </div>
 
                       {item.affiliation && (
@@ -826,10 +834,12 @@ export function AdminTestimonialsManager({
                           variant="forest"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Approve review from ${item.name}`}
-                          onClick={() => handleApprove(item)}
+                          aria-label={`Publish review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "APPROVED", "publish")
+                          }
                         >
-                          {isThisRowBusy && busyAction?.action === "approve" ? (
+                          {isThisRowBusy && busyAction?.action === "publish" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
@@ -837,27 +847,30 @@ export function AdminTestimonialsManager({
                           ) : (
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                          Approve
+                          Publish
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Reject review from ${item.name}`}
+                          aria-label={`Archive review from ${item.name}`}
                           onClick={() =>
-                            handleRejectOrUnpublish(item, "reject")
+                            handleStatusChange(item, "REJECTED", "archive")
                           }
                         >
-                          {isThisRowBusy && busyAction?.action === "reject" ? (
+                          {isThisRowBusy && busyAction?.action === "archive" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
                             />
                           ) : (
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Archive
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           )}
-                          Reject
+                          Archive
                         </Button>
                       </>
                     )}
@@ -927,47 +940,96 @@ export function AdminTestimonialsManager({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Unpublish review from ${item.name}`}
+                          aria-label={`Move review from ${item.name} to draft`}
                           onClick={() =>
-                            handleRejectOrUnpublish(item, "unpublish")
+                            handleStatusChange(item, "PENDING", "draft")
                           }
                         >
-                          {isThisRowBusy &&
-                          busyAction?.action === "unpublish" ? (
+                          {isThisRowBusy && busyAction?.action === "draft" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
                             />
                           ) : (
-                            <EyeOff
+                            <FileEdit
                               className="h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           )}
-                          Unpublish
+                          Move to draft
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Archive review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "REJECTED", "archive")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "archive" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Archive
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Archive
                         </Button>
                       </>
                     )}
 
                     {activeTab === "REJECTED" && (
-                      <Button
-                        type="button"
-                        variant="forest"
-                        size="sm"
-                        disabled={isBusy}
-                        aria-label={`Approve review from ${item.name}`}
-                        onClick={() => handleApprove(item)}
-                      >
-                        {isThisRowBusy && busyAction?.action === "approve" ? (
-                          <Loader2
-                            className="h-3.5 w-3.5 animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        Approve
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="forest"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Publish review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "APPROVED", "publish")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "publish" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          Publish
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Move review from ${item.name} to draft`}
+                          onClick={() =>
+                            handleStatusChange(item, "PENDING", "draft")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "draft" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <FileEdit
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Move to draft
+                        </Button>
+                      </>
                     )}
 
                     {!isEditingThis && (
