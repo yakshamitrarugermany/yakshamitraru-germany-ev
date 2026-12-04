@@ -1,7 +1,7 @@
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { Button } from "@/components/ui/button";
 import type { PublicEventItem } from "@/lib/public-events";
 import { Calendar, MapPin } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { SectionHeader } from "./Section";
 
@@ -66,10 +66,11 @@ export function UpcomingPerformance({
               {/* Large image with floating badges — separate hover effect, not clickable */}
               <div className="lg:col-span-8 relative">
                 <div className="media-zoom relative w-full aspect-4/3 md:aspect-16/10 rounded-3xl overflow-hidden shadow-card">
-                  <Image
+                  <CloudinaryImage
                     src={event.image}
-                    alt={event.title}
+                    alt={event.coverImageAlt || event.title}
                     fill
+                    sizes="(max-width: 1023px) 100vw, 66vw"
                     className="object-cover"
                   />
                   <div

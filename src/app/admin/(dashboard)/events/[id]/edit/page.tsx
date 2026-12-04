@@ -1,4 +1,5 @@
 import { AdminEventForm } from "@/components/admin/AdminEventForm";
+import { isRealEventCoverImage } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import { calendarDateToInput } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
@@ -49,6 +50,20 @@ export default async function EditAdminEventPage({
         country: true,
         bookingRequired: true,
         status: true,
+        coverImageUrl: true,
+        coverImagePublicId: true,
+        coverImageAlt: true,
+        media: {
+          where: { type: "PHOTO" },
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            cloudinaryUrl: true,
+            cloudinaryPublicId: true,
+            altText: true,
+            title: true,
+          },
+        },
       },
     });
   } catch (err) {
@@ -63,6 +78,25 @@ export default async function EditAdminEventPage({
   if (!event) {
     notFound();
   }
+
+  const hasManagedCover =
+    isRealEventCoverImage(event.coverImageUrl) &&
+    Boolean(event.coverImagePublicId?.trim());
+
+  const photos = event.media
+    .filter(
+      (item): item is typeof item & {
+        cloudinaryUrl: string;
+        cloudinaryPublicId: string;
+      } => Boolean(item.cloudinaryUrl && item.cloudinaryPublicId),
+    )
+    .map((item) => ({
+      id: item.id,
+      url: item.cloudinaryUrl,
+      publicId: item.cloudinaryPublicId,
+      altText: item.altText ?? "",
+      caption: item.title ?? "",
+    }));
 
   return (
     <section className="space-y-6 max-w-3xl">
@@ -104,6 +138,12 @@ export default async function EditAdminEventPage({
           country: event.country,
           bookingRequired: event.bookingRequired,
           status: event.status,
+          coverImageUrl: hasManagedCover ? (event.coverImageUrl ?? "") : "",
+          coverImagePublicId: hasManagedCover
+            ? (event.coverImagePublicId ?? "")
+            : "",
+          coverImageAlt: hasManagedCover ? (event.coverImageAlt ?? "") : "",
+          photos,
         }}
       />
     </section>

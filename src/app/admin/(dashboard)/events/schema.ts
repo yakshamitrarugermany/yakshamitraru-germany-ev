@@ -1,4 +1,10 @@
 import {
+  isValidCloudinaryPublicId,
+  MAX_EVENT_PHOTOS,
+  MAX_IMAGE_ALT_LENGTH,
+  MAX_IMAGE_CAPTION_LENGTH,
+} from "@/lib/cloudinary-utils";
+import {
   EVENT_TYPE_VALUES,
   isValidHttpUrl,
   MAX_EVENT_ARTIST_NAME_LENGTH,
@@ -30,81 +36,165 @@ export const eventArtistSchema = z.object({
     ),
 });
 
-export const eventFormSchema = z.object({
-  title: z
+export const eventPhotoSchema = z.object({
+  id: z.string().optional(),
+  url: z.string().trim().min(1, "Photo URL is required"),
+  publicId: z
     .string()
     .trim()
-    .min(3, "Event name must be at least 3 characters")
-    .max(120, "Event name must be at most 120 characters"),
-  yakshaganaTitle: z
-    .string()
-    .trim()
-    .max(160, "Yakshagana title must be at most 160 characters"),
-  organisedBy: z
-    .string()
-    .trim()
-    .max(160, "Organised by must be at most 160 characters"),
-  artists: z
-    .array(eventArtistSchema)
-    .max(MAX_EVENT_ARTISTS, `You can add at most ${MAX_EVENT_ARTISTS} artists`),
-  slug: z
-    .string()
-    .trim()
-    .min(1, "Page link is required")
-    .max(160, "Page link must be at most 160 characters")
-    .regex(
-      SLUG_REGEX,
-      "Page link must contain only lowercase letters, numbers, and single hyphens",
-    ),
-  slugManuallyEdited: z.boolean().optional(),
-  description: z
-    .string()
-    .trim()
-    .min(1, "Description is required")
-    .max(5000, "Description must be at most 5000 characters"),
-  eventType: z.enum(EVENT_TYPE_VALUES),
-  startDate: z
-    .string()
-    .trim()
-    .min(1, "Event date is required")
+    .min(1, "Photo asset ID is required")
     .refine(
-      (val) => parseCalendarDateToUtcDate(val) !== null,
-      "Please enter a valid event date",
+      (val) => isValidCloudinaryPublicId(val),
+      "Invalid Cloudinary asset reference",
     ),
-  timeText: z
+  altText: z
+    .string()
+    .trim()
+    .min(1, "Alt text is required for every photo")
+    .max(
+      MAX_IMAGE_ALT_LENGTH,
+      `Alt text must be at most ${MAX_IMAGE_ALT_LENGTH} characters`,
+    ),
+  caption: z
     .string()
     .trim()
     .max(
-      MAX_EVENT_TIME_TEXT_LENGTH,
-      `Time must be at most ${MAX_EVENT_TIME_TEXT_LENGTH} characters`,
+      MAX_IMAGE_CAPTION_LENGTH,
+      `Caption must be at most ${MAX_IMAGE_CAPTION_LENGTH} characters`,
     ),
-  reservationUrl: z
-    .string()
-    .trim()
-    .max(
-      MAX_EVENT_RESERVATION_URL_LENGTH,
-      `Reserve seats link must be at most ${MAX_EVENT_RESERVATION_URL_LENGTH} characters`,
-    )
-    .refine(
-      (val) => val === "" || isValidHttpUrl(val),
-      "Please enter a valid http:// or https:// URL",
-    ),
-  venueName: z
-    .string()
-    .trim()
-    .max(200, "Venue name must be at most 200 characters"),
-  address: z
-    .string()
-    .trim()
-    .max(300, "Address must be at most 300 characters"),
-  city: z.string().trim().max(120, "City must be at most 120 characters"),
-  country: z
-    .string()
-    .trim()
-    .min(1, "Country is required")
-    .max(120, "Country must be at most 120 characters"),
-  bookingRequired: z.boolean(),
-  status: z.enum(POST_STATUS_VALUES),
 });
 
+export const eventFormSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3, "Event name must be at least 3 characters")
+      .max(120, "Event name must be at most 120 characters"),
+    yakshaganaTitle: z
+      .string()
+      .trim()
+      .max(160, "Yakshagana title must be at most 160 characters"),
+    organisedBy: z
+      .string()
+      .trim()
+      .max(160, "Organised by must be at most 160 characters"),
+    artists: z
+      .array(eventArtistSchema)
+      .max(
+        MAX_EVENT_ARTISTS,
+        `You can add at most ${MAX_EVENT_ARTISTS} artists`,
+      ),
+    slug: z
+      .string()
+      .trim()
+      .min(1, "Page link is required")
+      .max(160, "Page link must be at most 160 characters")
+      .regex(
+        SLUG_REGEX,
+        "Page link must contain only lowercase letters, numbers, and single hyphens",
+      ),
+    slugManuallyEdited: z.boolean().optional(),
+    description: z
+      .string()
+      .trim()
+      .min(1, "Description is required")
+      .max(5000, "Description must be at most 5000 characters"),
+    eventType: z.enum(EVENT_TYPE_VALUES),
+    startDate: z
+      .string()
+      .trim()
+      .min(1, "Event date is required")
+      .refine(
+        (val) => parseCalendarDateToUtcDate(val) !== null,
+        "Please enter a valid event date",
+      ),
+    timeText: z
+      .string()
+      .trim()
+      .max(
+        MAX_EVENT_TIME_TEXT_LENGTH,
+        `Time must be at most ${MAX_EVENT_TIME_TEXT_LENGTH} characters`,
+      ),
+    reservationUrl: z
+      .string()
+      .trim()
+      .max(
+        MAX_EVENT_RESERVATION_URL_LENGTH,
+        `Reserve seats link must be at most ${MAX_EVENT_RESERVATION_URL_LENGTH} characters`,
+      )
+      .refine(
+        (val) => val === "" || isValidHttpUrl(val),
+        "Please enter a valid http:// or https:// URL",
+      ),
+    venueName: z
+      .string()
+      .trim()
+      .max(200, "Venue name must be at most 200 characters"),
+    address: z
+      .string()
+      .trim()
+      .max(300, "Address must be at most 300 characters"),
+    city: z.string().trim().max(120, "City must be at most 120 characters"),
+    country: z
+      .string()
+      .trim()
+      .min(1, "Country is required")
+      .max(120, "Country must be at most 120 characters"),
+    bookingRequired: z.boolean(),
+    status: z.enum(POST_STATUS_VALUES),
+    coverImageUrl: z.string().trim(),
+    coverImagePublicId: z.string().trim(),
+    coverImageAlt: z
+      .string()
+      .trim()
+      .max(
+        MAX_IMAGE_ALT_LENGTH,
+        `Alt text must be at most ${MAX_IMAGE_ALT_LENGTH} characters`,
+      ),
+    photos: z
+      .array(eventPhotoSchema)
+      .max(
+        MAX_EVENT_PHOTOS,
+        `You can add at most ${MAX_EVENT_PHOTOS} event photos`,
+      ),
+  })
+  .superRefine((data, ctx) => {
+    const hasCoverUrl = data.coverImageUrl.length > 0;
+    const hasCoverPublicId = data.coverImagePublicId.length > 0;
+
+    if (hasCoverUrl !== hasCoverPublicId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coverImageUrl"],
+        message:
+          "Cover image metadata is incomplete. Please upload the cover image again.",
+      });
+    } else if (hasCoverUrl && hasCoverPublicId) {
+      if (!isValidCloudinaryPublicId(data.coverImagePublicId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["coverImageUrl"],
+          message: "Cover image must be uploaded via Cloudinary.",
+        });
+      }
+      if (!data.coverImageAlt) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["coverImageAlt"],
+          message: "Alt text is required when a cover image is set",
+        });
+      }
+    }
+
+    if (data.status === "PUBLISHED" && (!hasCoverUrl || !hasCoverPublicId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coverImageUrl"],
+        message: "A cover image is required to save an event as Published.",
+      });
+    }
+  });
+
+export type EventPhotoFormValue = z.infer<typeof eventPhotoSchema>;
 export type EventFormValues = z.infer<typeof eventFormSchema>;

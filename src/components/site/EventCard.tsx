@@ -1,8 +1,8 @@
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { Button } from "@/components/ui/button";
 import { formatEventCardArtistsSummary } from "@/lib/events-utils";
 import type { PublicEventItem } from "@/lib/public-events";
 import { Calendar, MapPin } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { BrandCard } from "./BrandCard";
 
@@ -46,6 +46,7 @@ export interface EventCardProps {
   city: string;
   venue?: string;
   image?: string;
+  imageAlt?: string | null;
   status?: "upcoming" | "past";
   href?: string;
   slug?: string;
@@ -61,6 +62,7 @@ export function EventCard({
   city,
   venue,
   image,
+  imageAlt,
   status = "upcoming",
   href = "/events",
   slug,
@@ -91,10 +93,11 @@ export function EventCard({
     >
       {image && (
         <div className="relative aspect-16/10 overflow-hidden">
-          <Image
+          <CloudinaryImage
             src={image}
-            alt=""
+            alt={imageAlt?.trim() || primaryHeading}
             fill
+            sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
             className="object-cover transition-transform duration-700 group-hover/card:scale-105"
           />
           <div
@@ -206,7 +209,13 @@ export function FeaturedEventCard({ event }: { event: PublicEventItem }) {
     <article className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 items-stretch">
       <div className="lg:col-span-7 relative overflow-hidden rounded-3xl bg-forest-deep media-zoom">
         <div className="relative aspect-16/11 lg:aspect-4/3">
-          <Image src={event.image} alt="" fill className="object-cover" />
+          <CloudinaryImage
+            src={event.image}
+            alt={event.coverImageAlt || primaryHeading}
+            fill
+            sizes="(max-width: 1023px) 100vw, 58vw"
+            className="object-cover"
+          />
         </div>
         <div
           aria-hidden

@@ -163,6 +163,7 @@ model Event {
   status             PostStatus    @default(DRAFT)
   coverImageUrl      String?
   coverImagePublicId String?
+  coverImageAlt      String?
   createdById        String
   createdBy          User          @relation(fields: [createdById], references: [id])
   createdAt          DateTime      @default(now())
@@ -189,6 +190,7 @@ model Media {
   type               MediaType
   title              String?
   description        String?
+  altText            String?
   cloudinaryUrl      String?
   cloudinaryPublicId String?
   embedUrl           String?
@@ -202,6 +204,7 @@ model Media {
   createdAt          DateTime       @default(now())
 
   @@index([type, featured])
+  @@index([eventId, sortOrder])
 }
 
 model ClassInfo {

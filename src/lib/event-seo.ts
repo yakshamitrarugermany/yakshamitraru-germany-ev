@@ -127,6 +127,12 @@ export function getDefaultShareImageUrl(): string {
   return toAbsoluteSiteUrl(DEFAULT_SHARE_IMAGE_PATH);
 }
 
+export function getEventShareImageUrl(
+  coverImageUrl: string | null | undefined,
+): string {
+  return resolveEventCoverImageUrl(coverImageUrl) ?? getDefaultShareImageUrl();
+}
+
 export function buildEventJsonLd(
   event: PublicEventItem,
 ): Record<string, unknown> {
@@ -134,7 +140,7 @@ export function buildEventJsonLd(
   const description = truncatePlainText(event.description, 300);
   const startDate = /^(\d{4}-\d{2}-\d{2})/.exec(event.iso)?.[1] ?? "";
   const url = getEventCanonicalUrl(event.slug);
-  const image = resolveEventCoverImageUrl(event.coverImageUrl);
+  const image = getEventShareImageUrl(event.coverImageUrl);
 
   const address: Record<string, string> = {};
   if (event.address) {
@@ -194,7 +200,7 @@ export function buildEventJsonLd(
         }
       : {}),
     ...(performers.length > 0 ? { performer: performers } : {}),
-    ...(image ? { image } : {}),
+    image,
     url,
   };
 

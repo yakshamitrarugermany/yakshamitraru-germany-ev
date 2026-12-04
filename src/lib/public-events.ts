@@ -3,6 +3,7 @@ import type {
   Prisma,
 } from "@/generated/prisma/client";
 import type { EventType } from "@/generated/prisma/enums";
+import { DEFAULT_EVENT_COVER_IMAGE } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
@@ -23,6 +24,13 @@ export type PublicEventsWhen = "all" | "upcoming" | "past";
 
 export const PAST_EVENTS_PAGE_SIZE = 12;
 const MAX_PAST_EVENTS_LIMIT = 240;
+
+export interface PublicEventPhoto {
+  id: string;
+  url: string;
+  alt: string;
+  caption: string | null;
+}
 
 export interface PublicEventItem {
   slug: string;
@@ -48,10 +56,12 @@ export interface PublicEventItem {
   country: string;
   image: string;
   coverImageUrl: string | null;
+  coverImageAlt: string | null;
   status: "upcoming" | "past";
   yakshaganaTitle?: string | null;
   organisedBy?: string | null;
   artists: EventArtistItem[];
+  photos: PublicEventPhoto[];
 }
 
 export interface PublishedEventSitemapEntry {
@@ -79,7 +89,7 @@ export interface UpcomingEventOption {
   label: string;
 }
 
-const DEFAULT_EVENT_IMAGE = "/images/events/event1.jpg";
+const DEFAULT_EVENT_IMAGE = DEFAULT_EVENT_COVER_IMAGE;
 
 export function parseWhenParam(raw?: string | string[]): PublicEventsWhen {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -125,8 +135,15 @@ type SelectedPublicEventRow = Pick<
   | "city"
   | "country"
   | "coverImageUrl"
+  | "coverImageAlt"
 > & {
   artists: Array<{ name: string; role: string | null }>;
+  media?: Array<{
+    id: string;
+    cloudinaryUrl: string | null;
+    altText: string | null;
+    title: string | null;
+  }>;
 };
 
 export function mapDbEventToEventItem(
@@ -138,6 +155,7 @@ export function mapDbEventToEventItem(
   const cityRaw = row.city?.trim() || null;
   const countryRaw = row.country?.trim() || null;
   const coverImageUrl = row.coverImageUrl?.trim() || null;
+  const coverImageAlt = row.coverImageAlt?.trim() || null;
 
   const locationParts = [venueName, address, cityRaw, countryRaw].filter(
     Boolean,
@@ -153,6 +171,18 @@ export function mapDbEventToEventItem(
   const yakshaganaTitle = row.yakshaganaTitle?.trim() || null;
   const timeText = row.timeText?.trim() || null;
   const reservationUrl = sanitizeReservationUrl(row.reservationUrl);
+
+  const photos: PublicEventPhoto[] = (row.media ?? [])
+    .filter(
+      (item): item is typeof item & { cloudinaryUrl: string } =>
+        Boolean(item.cloudinaryUrl?.trim()),
+    )
+    .map((item) => ({
+      id: item.id,
+      url: item.cloudinaryUrl.trim(),
+      alt: item.altText?.trim() || item.title?.trim() || row.title,
+      caption: item.title?.trim() || null,
+    }));
 
   return {
     slug: row.slug,
@@ -184,7 +214,9 @@ export function mapDbEventToEventItem(
     country,
     image: coverImageUrl || DEFAULT_EVENT_IMAGE,
     coverImageUrl,
+    coverImageAlt,
     status: isUpcoming ? "upcoming" : "past",
+    photos,
   };
 }
 
@@ -210,6 +242,24 @@ const PUBLIC_EVENT_SELECT = {
   city: true,
   country: true,
   coverImageUrl: true,
+  coverImageAlt: true,
+} satisfies Prisma.EventSelect;
+
+const PUBLIC_EVENT_DETAIL_SELECT = {
+  ...PUBLIC_EVENT_SELECT,
+  media: {
+    where: {
+      type: "PHOTO",
+      cloudinaryUrl: { not: null },
+    },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      cloudinaryUrl: true,
+      altText: true,
+      title: true,
+    },
+  },
 } satisfies Prisma.EventSelect;
 
 export async function getPublicEventsPageData(options: {
@@ -336,7 +386,7 @@ export const getPublicEventBySlug = cache(
           slug,
           status: "PUBLISHED",
         },
-        select: PUBLIC_EVENT_SELECT,
+        select: PUBLIC_EVENT_DETAIL_SELECT,
       });
 
       return row ? mapDbEventToEventItem(row, todayBerlinDate) : null;
