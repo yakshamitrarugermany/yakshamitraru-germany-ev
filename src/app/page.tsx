@@ -10,6 +10,10 @@ import { SectionSeparator } from "@/components/site/Section";
 import { Testimonials } from "@/components/site/Testimonials";
 import { UpcomingPerformance } from "@/components/site/UpcomingPerformance";
 import {
+  buildPerformingGroupJsonLd,
+  serializeJsonLd,
+} from "@/lib/event-seo";
+import {
   getNextPublicPerformance,
   getUpcomingPublicEventOptions,
 } from "@/lib/public-events";
@@ -41,8 +45,16 @@ export default async function HomePage() {
       getUpcomingPublicEventOptions(),
     ]);
 
+  const performingGroupJsonLd = buildPerformingGroupJsonLd();
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(performingGroupJsonLd),
+        }}
+      />
       <main>
         <EuropeBanner />
         <Hero />

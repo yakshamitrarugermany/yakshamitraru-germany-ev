@@ -36,7 +36,7 @@ const MILESTONES = [
   },
   {
     year: "2021",
-    title: "A name takes place",
+    title: "Official name takes place",
     body: (
       <>
         <strong>Yakshamitraru Germany</strong> performed in Paris, extending the
@@ -44,6 +44,12 @@ const MILESTONES = [
       </>
     ),
     icon: Users,
+  },
+  {
+    year: "2022",
+    title: "Expansion across Germany",
+    body: "Yakshagana reached Berlin, Regensberg, Frankonia and Cologne in Germany.",
+    icon: MapPin,
   },
   {
     year: "2023",

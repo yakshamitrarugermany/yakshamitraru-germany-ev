@@ -5,6 +5,16 @@ import {
   SectionSeparator,
 } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
+import {
+  buildEventJsonLd,
+  getDefaultShareImageUrl,
+  getEventCanonicalUrl,
+  getEventDisplayTitle,
+  resolveEventCoverImageUrl,
+  serializeJsonLd,
+  SITE_NAME,
+  truncatePlainText,
+} from "@/lib/event-seo";
 import type { EventArtistItem } from "@/lib/events-utils";
 import {
   getPublicEventBySlug,
@@ -41,28 +51,41 @@ export async function generateMetadata({
       },
     };
   }
-  const primaryTitle = e.yakshaganaTitle
-    ? `${e.yakshaganaTitle} — ${e.title}`
-    : e.title;
-  const title = `${primaryTitle} · Yakshamitraru Germany e.V.`;
-  const parts = [
+  const primaryTitle = getEventDisplayTitle(e);
+  const title = `${primaryTitle} — ${SITE_NAME}`;
+  const fallbackSummary = [
     e.organisedBy ? `Organised by ${e.organisedBy}` : null,
     e.location ? `${e.dateWithWeekday} at ${e.location}` : e.dateWithWeekday,
     e.timeText,
-  ].filter(Boolean);
-  const description = `${parts.join(". ")}.`;
+  ]
+    .filter(Boolean)
+    .join(". ");
+  const description =
+    truncatePlainText(e.description, 155) ||
+    (fallbackSummary ? `${fallbackSummary}.` : undefined);
+  const canonicalUrl = getEventCanonicalUrl(e.slug);
+  const shareImage =
+    resolveEventCoverImageUrl(e.coverImageUrl) ?? getDefaultShareImageUrl();
+
   return {
     title,
-    description,
+    ...(description ? { description } : {}),
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title,
-      description,
+      ...(description ? { description } : {}),
+      url: canonicalUrl,
+      siteName: SITE_NAME,
       type: "article",
-      images: [{ url: e.image }],
+      images: [{ url: shareImage, alt: primaryTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      images: [e.image],
+      title,
+      ...(description ? { description } : {}),
+      images: [shareImage],
     },
   };
 }
@@ -76,8 +99,14 @@ export default async function EventDetailPage({
   const event = await getPublicEventBySlug(resolvedParams.slug);
   if (!event) notFound();
 
+  const eventJsonLd = buildEventJsonLd(event);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd) }}
+      />
       <main>
         <EventHero event={event} />
         <DateVenue event={event} />
