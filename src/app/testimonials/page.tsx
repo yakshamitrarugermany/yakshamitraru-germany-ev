@@ -52,6 +52,11 @@ export default async function TestimonialsPage() {
         ) : (
           <TestimonialsList items={testimonials} />
         )}
+
+        <p className="mt-6 text-sm italic text-ink-soft leading-relaxed">
+          Testimonials are published by Yakshamitraru Germany with the
+          permission of the people who shared them.
+        </p>
       </Section>
 
       <Section

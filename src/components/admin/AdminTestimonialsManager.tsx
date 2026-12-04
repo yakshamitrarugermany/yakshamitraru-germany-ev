@@ -1,13 +1,14 @@
 "use client";
 
 import {
-  approveTestimonialAction,
   deleteTestimonialAction,
   moveTestimonialAction,
-  rejectTestimonialAction,
+  setTestimonialStatusAction,
   updateTestimonialDetailsAction,
 } from "@/app/admin/(dashboard)/testimonials/actions";
 import { TESTIMONIAL_ROLES } from "@/app/testimonials/schema";
+import { AdminTestimonialTextEditor } from "@/components/admin/AdminTestimonialTextEditor";
+import { FormattedTestimonialText } from "@/components/site/FormattedTestimonialText";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,25 +27,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { TestimonialStatus } from "@/generated/prisma/enums";
+import type {
+  TestimonialSource,
+  TestimonialStatus,
+} from "@/generated/prisma/enums";
 import { showAdminErrorToast, showAdminSuccessToast } from "@/lib/admin-toast";
+import {
+  getTestimonialVisibleLength,
+  getTestimonialVisibleText,
+  parseTestimonialMarkup,
+  TESTIMONIAL_TEXT_MAX_LENGTH,
+  TESTIMONIAL_TEXT_MIN_LENGTH,
+} from "@/lib/testimonial-format";
 import {
   TESTIMONIAL_LANGUAGES,
   TESTIMONIAL_LANGUAGE_LABELS,
+  TESTIMONIAL_STATUS_BADGE_STYLES,
+  TESTIMONIAL_STATUS_LABELS,
+  TESTIMONIAL_STATUS_VALUES,
   type TestimonialLang,
 } from "@/lib/testimonials-types";
 import { cn } from "@/lib/utils";
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   Check,
-  EyeOff,
+  FileEdit,
+  Globe,
   Loader2,
   Mail,
   MessageSquareQuote,
   Pencil,
   Trash2,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -61,14 +76,15 @@ export interface AdminTestimonialItem {
   language: TestimonialLang;
   text: string;
   status: TestimonialStatus;
+  source: TestimonialSource;
   sortOrder: number;
   createdAtLabel: string;
 }
 
 interface AdminTestimonialsManagerProps {
-  pending: AdminTestimonialItem[];
-  approved: AdminTestimonialItem[];
-  rejected: AdminTestimonialItem[];
+  drafts: AdminTestimonialItem[];
+  published: AdminTestimonialItem[];
+  archived: AdminTestimonialItem[];
   initialTab: TestimonialStatus;
 }
 
@@ -76,43 +92,45 @@ interface EditDetailsDraft {
   name: string;
   affiliation: string;
   role: string;
+  event: string;
   city: string;
   country: string;
   language: TestimonialLang;
+  text: string;
 }
 
-const TAB_CONFIG: Array<{
-  status: TestimonialStatus;
-  label: string;
-  emptyTitle: string;
-  emptyDescription: string;
-}> = [
-  {
-    status: "PENDING",
-    label: "Pending",
-    emptyTitle: "No pending reviews",
+const TAB_EMPTY_STATES: Record<
+  TestimonialStatus,
+  { emptyTitle: string; emptyDescription: string }
+> = {
+  PENDING: {
+    emptyTitle: "No draft reviews",
     emptyDescription:
-      "New audience and host reviews submitted through the website will wait here for moderation.",
+      "New website submissions and reviews moved to draft will appear here before publishing.",
   },
-  {
-    status: "APPROVED",
-    label: "Approved",
-    emptyTitle: "No approved reviews yet",
+  APPROVED: {
+    emptyTitle: "No published reviews yet",
     emptyDescription:
-      "Approve pending reviews to publish them on the public testimonials page and control their order here.",
+      "Publish draft reviews to show them on the website and control their display order here.",
   },
-  {
-    status: "REJECTED",
-    label: "Rejected",
-    emptyTitle: "No rejected reviews",
+  REJECTED: {
+    emptyTitle: "No archived reviews",
     emptyDescription:
-      "Rejected or unpublished reviews appear here until you approve or permanently delete them.",
+      "Archived reviews are hidden from the website until you publish, move them back to draft, or permanently delete them.",
   },
-];
+};
+
+const TAB_CONFIG = TESTIMONIAL_STATUS_VALUES.map((status) => ({
+  status,
+  label: TESTIMONIAL_STATUS_LABELS[status],
+  ...TAB_EMPTY_STATES[status],
+}));
 
 function isLongReview(text: string): boolean {
-  if (text.length > 240) return true;
-  return text.split(/\r?\n/).length > 3;
+  const visible = getTestimonialVisibleText(text);
+  if (visible.length > 240) return true;
+  if (parseTestimonialMarkup(text).length > 2) return true;
+  return visible.split(/\r?\n/).length > 3;
 }
 
 function normalizeRoleForSelect(role: string | null): string {
@@ -124,9 +142,9 @@ function normalizeRoleForSelect(role: string | null): string {
 }
 
 export function AdminTestimonialsManager({
-  pending,
-  approved,
-  rejected,
+  drafts,
+  published,
+  archived,
   initialTab,
 }: AdminTestimonialsManagerProps) {
   const router = useRouter();
@@ -135,9 +153,9 @@ export function AdminTestimonialsManager({
   const [busyAction, setBusyAction] = useState<{
     id: string;
     action:
-      | "approve"
-      | "reject"
-      | "unpublish"
+      | "publish"
+      | "draft"
+      | "archive"
       | "up"
       | "down"
       | "delete"
@@ -157,7 +175,7 @@ export function AdminTestimonialsManager({
     preferred: "up" | "down";
   } | null>(null);
 
-  const approvedOrderKey = approved.map((item) => item.id).join(",");
+  const publishedOrderKey = published.map((item) => item.id).join(",");
 
   useEffect(() => {
     const pendingFocus = pendingFocusRef.current;
@@ -178,18 +196,18 @@ export function AdminTestimonialsManager({
         fallbackBtn.focus();
       }
     });
-  }, [approvedOrderKey]);
+  }, [publishedOrderKey]);
 
   const counts: Record<TestimonialStatus, number> = {
-    PENDING: pending.length,
-    APPROVED: approved.length,
-    REJECTED: rejected.length,
+    PENDING: drafts.length,
+    APPROVED: published.length,
+    REJECTED: archived.length,
   };
 
   const itemsByStatus: Record<TestimonialStatus, AdminTestimonialItem[]> = {
-    PENDING: pending,
-    APPROVED: approved,
-    REJECTED: rejected,
+    PENDING: drafts,
+    APPROVED: published,
+    REJECTED: archived,
   };
 
   const visibleItems = itemsByStatus[activeTab];
@@ -206,9 +224,11 @@ export function AdminTestimonialsManager({
       name: item.name,
       affiliation: item.affiliation ?? "",
       role: normalizeRoleForSelect(item.role),
+      event: item.event ?? "",
       city: item.city ?? "",
       country: item.country ?? "",
       language: item.language,
+      text: item.text,
     });
     setEditError(null);
   }
@@ -228,8 +248,10 @@ export function AdminTestimonialsManager({
 
     const trimmedName = editDraft.name.trim();
     const trimmedAffiliation = editDraft.affiliation.trim();
+    const trimmedEvent = editDraft.event.trim();
     const trimmedCity = editDraft.city.trim();
     const trimmedCountry = editDraft.country.trim();
+    const visibleTextLength = getTestimonialVisibleLength(editDraft.text);
 
     if (trimmedName.length < 2) {
       setEditError("Name must be at least 2 characters.");
@@ -243,12 +265,28 @@ export function AdminTestimonialsManager({
       setEditError("Affiliation must be 150 characters or fewer.");
       return;
     }
+    if (trimmedEvent.length > 120) {
+      setEditError("Event or venue must be 120 characters or fewer.");
+      return;
+    }
     if (trimmedCity.length > 80) {
       setEditError("City must be 80 characters or fewer.");
       return;
     }
     if (trimmedCountry.length > 80) {
       setEditError("Country must be 80 characters or fewer.");
+      return;
+    }
+    if (visibleTextLength < TESTIMONIAL_TEXT_MIN_LENGTH) {
+      setEditError(
+        `Review must be at least ${TESTIMONIAL_TEXT_MIN_LENGTH} characters (excluding formatting).`,
+      );
+      return;
+    }
+    if (visibleTextLength > TESTIMONIAL_TEXT_MAX_LENGTH) {
+      setEditError(
+        `Review must be ${TESTIMONIAL_TEXT_MAX_LENGTH} characters or fewer (excluding formatting).`,
+      );
       return;
     }
 
@@ -259,14 +297,16 @@ export function AdminTestimonialsManager({
         name: trimmedName,
         affiliation: trimmedAffiliation,
         role: editDraft.role,
+        event: trimmedEvent,
         city: trimmedCity,
         country: trimmedCountry,
         language: editDraft.language,
+        text: editDraft.text,
       });
       if (result.success) {
         cancelEditingDetails();
         showAdminSuccessToast(
-          "Review details updated.",
+          "Review updated.",
           "admin-testimonial-details",
         );
         router.refresh();
@@ -275,7 +315,7 @@ export function AdminTestimonialsManager({
       }
     } catch {
       showAdminErrorToast(
-        "Could not update the review details right now. Please try again.",
+        "Could not update the review right now. Please try again.",
         "admin-testimonial-details-error",
       );
     } finally {
@@ -283,48 +323,33 @@ export function AdminTestimonialsManager({
     }
   }
 
-  async function handleApprove(item: AdminTestimonialItem) {
-    setBusyAction({ id: item.id, action: "approve" });
-    try {
-      const result = await approveTestimonialAction(item.id);
-      if (result.success) {
-        showAdminSuccessToast("Review approved.", "admin-testimonial-approve");
-        router.refresh();
-      } else {
-        showAdminErrorToast(result.error, "admin-testimonial-approve-error");
-      }
-    } catch {
-      showAdminErrorToast(
-        "Could not approve the review right now. Please try again.",
-        "admin-testimonial-approve-error",
-      );
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleRejectOrUnpublish(
+  async function handleStatusChange(
     item: AdminTestimonialItem,
-    mode: "reject" | "unpublish",
+    nextStatus: TestimonialStatus,
+    action: "publish" | "draft" | "archive",
   ) {
-    setBusyAction({ id: item.id, action: mode });
+    setBusyAction({ id: item.id, action });
     try {
-      const result = await rejectTestimonialAction(item.id);
+      const result = await setTestimonialStatusAction(item.id, nextStatus);
       if (result.success) {
-        showAdminSuccessToast(
-          mode === "unpublish" ? "Review unpublished." : "Review rejected.",
-          mode === "unpublish"
-            ? "admin-testimonial-unpublish"
-            : "admin-testimonial-reject",
-        );
+        if (editingId === item.id) {
+          cancelEditingDetails();
+        }
+        const successMessage =
+          action === "publish"
+            ? "Review published."
+            : action === "draft"
+              ? "Review moved to draft."
+              : "Review archived.";
+        showAdminSuccessToast(successMessage, `admin-testimonial-${action}`);
         router.refresh();
       } else {
-        showAdminErrorToast(result.error, "admin-testimonial-reject-error");
+        showAdminErrorToast(result.error, `admin-testimonial-${action}-error`);
       }
     } catch {
       showAdminErrorToast(
-        "Could not update the review right now. Please try again.",
-        "admin-testimonial-reject-error",
+        "Could not update the review status right now. Please try again.",
+        `admin-testimonial-${action}-error`,
       );
     } finally {
       setBusyAction(null);
@@ -490,6 +515,24 @@ export function AdminTestimonialsManager({
                         <h3 className="font-serif text-xl text-forest-deep truncate">
                           {item.name}
                         </h3>
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                            TESTIMONIAL_STATUS_BADGE_STYLES[item.status],
+                          )}
+                        >
+                          {TESTIMONIAL_STATUS_LABELS[item.status]}
+                        </span>
+                        {item.status === "PENDING" &&
+                          item.source === "WEBSITE" && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-forest-deep/20 bg-secondary px-2.5 py-0.5 text-xs font-medium text-forest-deep">
+                              <Globe
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              New from website
+                            </span>
+                          )}
                       </div>
 
                       {item.affiliation && (
@@ -553,17 +596,12 @@ export function AdminTestimonialsManager({
                     </div>
                   </div>
 
-                  {/* Inline Edit details panel (metadata only, review text never editable) */}
+                  {/* Inline edit panel */}
                   {isEditingThis && (
                     <form
                       onSubmit={(e) => handleSaveDetails(e, item)}
                       noValidate
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape" && !isBusy) {
-                          cancelEditingDetails();
-                        }
-                      }}
-                      aria-label={`Edit details for ${item.name}`}
+                      aria-label={`Edit review from ${item.name}`}
                       className="rounded-xl border border-forest-deep/20 bg-background/70 p-4 sm:p-5 space-y-4"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -648,6 +686,31 @@ export function AdminTestimonialsManager({
                               ))}
                             </SelectContent>
                           </Select>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`edit-event-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Event or venue
+                          </label>
+                          <input
+                            id={`edit-event-${item.id}`}
+                            type="text"
+                            value={editDraft.event}
+                            maxLength={120}
+                            disabled={isBusy}
+                            placeholder="e.g. Yaksha Sankranthi, Diwali Bonn"
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                event: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
                         </div>
 
                         <div>
@@ -745,6 +808,32 @@ export function AdminTestimonialsManager({
                             </SelectContent>
                           </Select>
                         </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label
+                            id={`edit-text-label-${item.id}`}
+                            htmlFor={`edit-text-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Testimonial text{" "}
+                            <span className="text-crimson">*</span>
+                          </label>
+                          <AdminTestimonialTextEditor
+                            key={item.id}
+                            id={`edit-text-${item.id}`}
+                            labelId={`edit-text-label-${item.id}`}
+                            value={editDraft.text}
+                            lang={editDraft.language}
+                            disabled={isBusy}
+                            minHeightClass="min-h-[120px]"
+                            onChange={(nextText) => {
+                              setEditDraft((prev) =>
+                                prev ? { ...prev, text: nextText } : prev,
+                              );
+                              if (editError) setEditError(null);
+                            }}
+                          />
+                        </div>
                       </div>
 
                       {editError && (
@@ -759,7 +848,7 @@ export function AdminTestimonialsManager({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Cancel editing details for ${item.name}`}
+                          aria-label={`Cancel editing review from ${item.name}`}
                           onClick={cancelEditingDetails}
                         >
                           Cancel
@@ -769,7 +858,7 @@ export function AdminTestimonialsManager({
                           variant="forest"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Save details for ${item.name}`}
+                          aria-label={`Save changes for ${item.name}`}
                         >
                           {isThisRowBusy &&
                           busyAction?.action === "editDetails" ? (
@@ -783,39 +872,52 @@ export function AdminTestimonialsManager({
                               aria-hidden="true"
                             />
                           )}
-                          Save details
+                          Save changes
                         </Button>
                       </div>
                     </form>
                   )}
 
-                  {/* Review body (read-only) */}
-                  <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground leading-relaxed">
-                    <p
-                      lang={item.language}
-                      className={cn(
-                        "whitespace-pre-wrap",
-                        longText && !isExpanded && "line-clamp-4",
-                      )}
-                    >
-                      {item.text}
-                    </p>
-                    {longText && (
-                      <button
-                        type="button"
-                        onClick={() => toggleExpanded(item.id)}
-                        aria-expanded={isExpanded}
-                        aria-label={
-                          isExpanded
-                            ? `Show less of ${item.name}'s review`
-                            : `Show more of ${item.name}'s review`
+                  {/* Review body */}
+                  {!isEditingThis && (
+                    <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground leading-relaxed">
+                      <div
+                        lang={item.language}
+                        style={
+                          item.language === "kn"
+                            ? {
+                                fontFamily:
+                                  'var(--font-manrope), "Noto Sans Kannada", "Tunga", "Nirmala UI", sans-serif',
+                              }
+                            : undefined
                         }
-                        className="mt-2 text-xs font-medium text-forest-deep hover:underline underline-offset-4 cursor-pointer"
+                        className={cn(
+                          "space-y-2.5",
+                          longText && !isExpanded && "line-clamp-4",
+                        )}
                       >
-                        {isExpanded ? "Show less" : "Show more"}
-                      </button>
-                    )}
-                  </div>
+                        <FormattedTestimonialText
+                          text={item.text}
+                          mode="paragraphs"
+                        />
+                      </div>
+                      {longText && (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpanded(item.id)}
+                          aria-expanded={isExpanded}
+                          aria-label={
+                            isExpanded
+                              ? `Show less of ${item.name}'s review`
+                              : `Show more of ${item.name}'s review`
+                          }
+                          className="mt-2 text-xs font-medium text-forest-deep hover:underline underline-offset-4 cursor-pointer"
+                        >
+                          {isExpanded ? "Show less" : "Show more"}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Row actions */}
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -826,10 +928,12 @@ export function AdminTestimonialsManager({
                           variant="forest"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Approve review from ${item.name}`}
-                          onClick={() => handleApprove(item)}
+                          aria-label={`Publish review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "APPROVED", "publish")
+                          }
                         >
-                          {isThisRowBusy && busyAction?.action === "approve" ? (
+                          {isThisRowBusy && busyAction?.action === "publish" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
@@ -837,27 +941,30 @@ export function AdminTestimonialsManager({
                           ) : (
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                          Approve
+                          Publish
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Reject review from ${item.name}`}
+                          aria-label={`Archive review from ${item.name}`}
                           onClick={() =>
-                            handleRejectOrUnpublish(item, "reject")
+                            handleStatusChange(item, "REJECTED", "archive")
                           }
                         >
-                          {isThisRowBusy && busyAction?.action === "reject" ? (
+                          {isThisRowBusy && busyAction?.action === "archive" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
                             />
                           ) : (
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Archive
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           )}
-                          Reject
+                          Archive
                         </Button>
                       </>
                     )}
@@ -927,47 +1034,96 @@ export function AdminTestimonialsManager({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Unpublish review from ${item.name}`}
+                          aria-label={`Move review from ${item.name} to draft`}
                           onClick={() =>
-                            handleRejectOrUnpublish(item, "unpublish")
+                            handleStatusChange(item, "PENDING", "draft")
                           }
                         >
-                          {isThisRowBusy &&
-                          busyAction?.action === "unpublish" ? (
+                          {isThisRowBusy && busyAction?.action === "draft" ? (
                             <Loader2
                               className="h-3.5 w-3.5 animate-spin"
                               aria-hidden="true"
                             />
                           ) : (
-                            <EyeOff
+                            <FileEdit
                               className="h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           )}
-                          Unpublish
+                          Move to draft
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Archive review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "REJECTED", "archive")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "archive" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Archive
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Archive
                         </Button>
                       </>
                     )}
 
                     {activeTab === "REJECTED" && (
-                      <Button
-                        type="button"
-                        variant="forest"
-                        size="sm"
-                        disabled={isBusy}
-                        aria-label={`Approve review from ${item.name}`}
-                        onClick={() => handleApprove(item)}
-                      >
-                        {isThisRowBusy && busyAction?.action === "approve" ? (
-                          <Loader2
-                            className="h-3.5 w-3.5 animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        Approve
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="forest"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Publish review from ${item.name}`}
+                          onClick={() =>
+                            handleStatusChange(item, "APPROVED", "publish")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "publish" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          Publish
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          aria-label={`Move review from ${item.name} to draft`}
+                          onClick={() =>
+                            handleStatusChange(item, "PENDING", "draft")
+                          }
+                        >
+                          {isThisRowBusy && busyAction?.action === "draft" ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <FileEdit
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Move to draft
+                        </Button>
+                      </>
                     )}
 
                     {!isEditingThis && (
@@ -976,11 +1132,11 @@ export function AdminTestimonialsManager({
                         variant="outline"
                         size="sm"
                         disabled={isBusy}
-                        aria-label={`Edit details for ${item.name}`}
+                        aria-label={`Edit review from ${item.name}`}
                         onClick={() => startEditingDetails(item)}
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit details
+                        Edit
                       </Button>
                     )}
 

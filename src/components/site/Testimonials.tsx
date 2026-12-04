@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { BrandCard } from "./BrandCard";
 import { EmptyState } from "./EmptyState";
+import { FormattedTestimonialText } from "./FormattedTestimonialText";
 import { Section, SectionHeader } from "./Section";
 
 const GROUP_SIZE = 3;
@@ -257,7 +258,10 @@ export function Testimonials({ items }: { items: PublicTestimonial[] }) {
                               <span className="text-saffron font-medium">
                                 “
                               </span>
-                              {q.text.replace(/\n\n/g, " ")}
+                              <FormattedTestimonialText
+                                text={q.text}
+                                mode="inline"
+                              />
                               <span className="text-saffron font-medium">
                                 ”
                               </span>

@@ -144,6 +144,31 @@
     max-width: 100%;
     height: auto;
   }
+
+  /* Minimal Tiptap testimonial editor styling */
+  .testimonial-editor .ProseMirror {
+    outline: none;
+  }
+
+  .testimonial-editor .ProseMirror p + p {
+    margin-top: 0.75rem;
+  }
+
+  .testimonial-editor .ProseMirror strong {
+    font-weight: 700;
+  }
+
+  .testimonial-editor .ProseMirror em {
+    font-style: italic;
+  }
+
+  .testimonial-editor .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+  }
 }
 
 @utility container-page {

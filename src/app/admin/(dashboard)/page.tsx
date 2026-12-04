@@ -40,7 +40,7 @@ export default async function AdminDashboardPage() {
   const todayBerlinDate = getBerlinTodayCalendarDate();
 
   let newInquiriesCount: number;
-  let pendingReviewsCount: number;
+  let newWebsiteReviewsCount: number;
   let upcomingEventsCount: number;
   let draftEventsCount: number;
   let latestInquiries: Array<{
@@ -61,7 +61,7 @@ export default async function AdminDashboardPage() {
   try {
     [
       newInquiriesCount,
-      pendingReviewsCount,
+      newWebsiteReviewsCount,
       upcomingEventsCount,
       draftEventsCount,
       latestInquiries,
@@ -71,7 +71,7 @@ export default async function AdminDashboardPage() {
         where: { status: "NEW" },
       }),
       prisma.testimonial.count({
-        where: { status: "PENDING" },
+        where: { status: "PENDING", source: "WEBSITE" },
       }),
       prisma.event.count({
         where: {
@@ -128,9 +128,9 @@ export default async function AdminDashboardPage() {
       icon: Mail,
     },
     {
-      label: "Pending reviews",
-      count: pendingReviewsCount,
-      href: "/admin/testimonials?tab=pending",
+      label: "New website reviews",
+      count: newWebsiteReviewsCount,
+      href: "/admin/testimonials?tab=draft",
       icon: MessageSquareQuote,
     },
     {

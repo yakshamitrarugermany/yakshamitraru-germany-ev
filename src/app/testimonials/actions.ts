@@ -2,6 +2,10 @@
 
 import { prisma } from "@/lib/prisma";
 import {
+  detectTestimonialLanguage,
+  escapeTestimonialPlainText,
+} from "@/lib/testimonial-format";
+import {
   testimonialFormSchema,
   type TestimonialFormInput,
 } from "./schema";
@@ -82,9 +86,10 @@ export async function submitTestimonialAction(
       };
     }
 
-    const detectedLanguage = /[\u0C80-\u0CFF]/.test(data.text) ? "kn" : "en";
+    const detectedLanguage = detectTestimonialLanguage(data.text);
+    const escapedText = escapeTestimonialPlainText(data.text);
 
-    // Always insert with status PENDING — never set APPROVED from the form
+    // Always insert with status PENDING and source WEBSITE — never set APPROVED from the form
     await prisma.testimonial.create({
       data: {
         name: data.name,
@@ -93,9 +98,10 @@ export async function submitTestimonialAction(
         event: data.event,
         city: data.city,
         language: detectedLanguage,
-        text: data.text,
+        text: escapedText,
         consentGiven: true,
         status: "PENDING",
+        source: "WEBSITE",
       },
     });
 
