@@ -8,6 +8,8 @@ import {
   eventFormSchema,
   type EventFormValues,
 } from "@/app/admin/(dashboard)/events/schema";
+import { ImageUploader } from "@/components/admin/ImageUploader";
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -18,6 +20,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { showAdminErrorToast } from "@/lib/admin-toast";
+import {
+  MAX_EVENT_PHOTOS,
+  MAX_IMAGE_ALT_LENGTH,
+  MAX_IMAGE_CAPTION_LENGTH,
+  type UploadedCloudinaryImage,
+} from "@/lib/cloudinary-utils";
 import {
   EVENT_ARTIST_ROLE_SUGGESTIONS,
   EVENT_TYPE_LABELS,
@@ -45,7 +53,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Controller,
   useFieldArray,
@@ -76,6 +84,8 @@ export function AdminEventForm({
   defaultValues,
 }: AdminEventFormProps) {
   const router = useRouter();
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [photosUploading, setPhotosUploading] = useState(false);
 
   const berlinTodayStr = useMemo(() => getBerlinTodayDateString(), []);
 
@@ -86,6 +96,7 @@ export function AdminEventForm({
     setValue,
     getValues,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
@@ -107,6 +118,10 @@ export function AdminEventForm({
       country: defaultValues?.country ?? "Germany",
       bookingRequired: defaultValues?.bookingRequired ?? false,
       status: defaultValues?.status ?? "DRAFT",
+      coverImageUrl: defaultValues?.coverImageUrl ?? "",
+      coverImagePublicId: defaultValues?.coverImagePublicId ?? "",
+      coverImageAlt: defaultValues?.coverImageAlt ?? "",
+      photos: defaultValues?.photos ?? [],
     },
   });
 
@@ -120,10 +135,27 @@ export function AdminEventForm({
     name: "artists",
   });
 
+  const {
+    fields: photoFields,
+    append: appendPhoto,
+    remove: removePhoto,
+    move: movePhoto,
+  } = useFieldArray({
+    control,
+    name: "photos",
+  });
+
   const watchedDescription = useWatch({ control, name: "description" }) ?? "";
   const watchedSlug = useWatch({ control, name: "slug" }) ?? "";
   const watchedSlugManual = useWatch({ control, name: "slugManuallyEdited" });
   const watchedStartDate = useWatch({ control, name: "startDate" }) ?? "";
+  const watchedStatus = useWatch({ control, name: "status" });
+  const watchedCoverImageUrl =
+    useWatch({ control, name: "coverImageUrl" }) ?? "";
+  const watchedCoverImageAlt =
+    useWatch({ control, name: "coverImageAlt" }) ?? "";
+
+  const isUploadingAny = coverUploading || photosUploading;
 
   const titleRegistration = register("title");
   const slugRegistration = register("slug");
@@ -182,6 +214,43 @@ export function AdminEventForm({
     const generated = slugifyEventTitle(currentTitle);
     setValue("slug", generated, { shouldValidate: true, shouldDirty: true });
     setValue("slugManuallyEdited", false);
+  }
+
+  function handleCoverUploaded(images: UploadedCloudinaryImage[]) {
+    const first = images[0];
+    if (!first) return;
+    setValue("coverImageUrl", first.secure_url, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("coverImagePublicId", first.public_id, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    clearErrors("coverImageUrl");
+  }
+
+  function handleRemoveCoverImage() {
+    setValue("coverImageUrl", "", { shouldDirty: true, shouldValidate: true });
+    setValue("coverImagePublicId", "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("coverImageAlt", "", { shouldDirty: true, shouldValidate: true });
+    clearErrors(["coverImageUrl", "coverImageAlt"]);
+  }
+
+  function handlePhotosUploaded(images: UploadedCloudinaryImage[]) {
+    const remaining = Math.max(0, MAX_EVENT_PHOTOS - photoFields.length);
+    for (const img of images.slice(0, remaining)) {
+      appendPhoto({
+        url: img.secure_url,
+        publicId: img.public_id,
+        altText: "",
+        caption: "",
+      });
+    }
+    clearErrors("photos");
   }
 
   return (
@@ -763,16 +832,302 @@ export function AdminEventForm({
         </div>
       </div>
 
+      {/* Cover image */}
+      <div className="border-t border-border pt-6 space-y-4">
+        <div>
+          <h3 className="font-serif text-xl text-forest-deep">
+            Cover image{" "}
+            {watchedStatus === "PUBLISHED" && (
+              <span className="text-crimson" aria-hidden="true">
+                *
+              </span>
+            )}
+          </h3>
+          <p className="text-xs text-ink-soft mt-1">
+            A cover image is required to save an event as Published. Draft and
+            Archived events may be saved without one.
+          </p>
+        </div>
+
+        <input type="hidden" {...register("coverImageUrl")} />
+        <input type="hidden" {...register("coverImagePublicId")} />
+
+        {!watchedCoverImageUrl ? (
+          <ImageUploader
+            multiple={false}
+            maxFiles={1}
+            disabled={isSubmitting}
+            buttonLabel="Upload cover image"
+            ariaLabel="Upload cover image"
+            onUploadComplete={handleCoverUploaded}
+            onUploadingChange={setCoverUploading}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="relative aspect-16/10 w-full max-w-md overflow-hidden rounded-xl border border-border bg-muted">
+              <CloudinaryImage
+                src={watchedCoverImageUrl}
+                alt={watchedCoverImageAlt || "Event cover image preview"}
+                fill
+                sizes="(max-width: 640px) 100vw, 448px"
+                className="object-cover"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-start gap-2.5">
+              <ImageUploader
+                compact
+                multiple={false}
+                maxFiles={1}
+                disabled={isSubmitting}
+                buttonLabel="Replace image"
+                ariaLabel="Replace cover image"
+                onUploadComplete={handleCoverUploaded}
+                onUploadingChange={setCoverUploading}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting || coverUploading}
+                onClick={handleRemoveCoverImage}
+                className="min-h-10 sm:min-h-8 text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Remove
+              </Button>
+            </div>
+
+            <div>
+              <label htmlFor="event-cover-alt" className={labelClass}>
+                Cover image alt text <span className="text-crimson">*</span>
+              </label>
+              <input
+                id="event-cover-alt"
+                type="text"
+                maxLength={MAX_IMAGE_ALT_LENGTH}
+                placeholder="Describe what is shown in the cover image"
+                aria-invalid={errors.coverImageAlt ? true : undefined}
+                aria-describedby={
+                  errors.coverImageAlt
+                    ? "event-cover-alt-error"
+                    : "event-cover-alt-hint"
+                }
+                className={inputClass}
+                {...register("coverImageAlt")}
+              />
+              <p id="event-cover-alt-hint" className={helperClass}>
+                Required for accessibility when a cover image is set (e.g.
+                &ldquo;Yakshagana performer in traditional crown on stage in
+                Bonn&rdquo;).
+              </p>
+              {errors.coverImageAlt && (
+                <p id="event-cover-alt-error" className={errorClass}>
+                  {errors.coverImageAlt.message}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {errors.coverImageUrl && (
+          <p id="event-cover-url-error" className={errorClass}>
+            {errors.coverImageUrl.message}
+          </p>
+        )}
+      </div>
+
+      {/* Event photos */}
+      <div className="border-t border-border pt-6 space-y-4">
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-serif text-xl text-forest-deep">Event photos</h3>
+            <span className="font-mono text-xs tabular-nums text-ink-soft">
+              {photoFields.length} / {MAX_EVENT_PHOTOS}
+            </span>
+          </div>
+          <p className="text-xs text-ink-soft mt-1">
+            Add up to {MAX_EVENT_PHOTOS} photos for the event page gallery. Alt
+            text is required for each photo; captions are optional. Order is the
+            display order.
+          </p>
+        </div>
+
+        <ImageUploader
+          multiple
+          maxFiles={MAX_EVENT_PHOTOS - photoFields.length}
+          disabled={isSubmitting || photoFields.length >= MAX_EVENT_PHOTOS}
+          buttonLabel={
+            photoFields.length >= MAX_EVENT_PHOTOS
+              ? `Maximum of ${MAX_EVENT_PHOTOS} photos reached`
+              : "Upload event photos"
+          }
+          ariaLabel="Upload event photos"
+          onUploadComplete={handlePhotosUploaded}
+          onUploadingChange={setPhotosUploading}
+        />
+
+        {photoFields.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border bg-background/60 px-4 py-5 text-sm text-ink-soft">
+            No event photos added yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {photoFields.map((field, index) => {
+              const altError = errors.photos?.[index]?.altText;
+              const captionError = errors.photos?.[index]?.caption;
+              return (
+                <div
+                  key={field.id}
+                  className="rounded-xl border border-border bg-background/60 p-3.5 space-y-3"
+                >
+                  <input
+                    type="hidden"
+                    {...register(`photos.${index}.id`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`photos.${index}.url`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`photos.${index}.publicId`)}
+                  />
+
+                  <div className="relative aspect-4/3 w-full overflow-hidden rounded-lg border border-border bg-muted">
+                    <CloudinaryImage
+                      src={field.url}
+                      alt={field.altText || `Event photo ${index + 1}`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 320px"
+                      className="object-cover"
+                    />
+                    <span className="absolute top-2 left-2 rounded-full bg-forest-deep/85 px-2.5 py-0.5 font-mono text-[11px] text-cream">
+                      #{index + 1}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={index === 0 || isSubmitting}
+                        onClick={() => movePhoto(index, index - 1)}
+                        aria-label={`Move photo ${index + 1} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={
+                          index === photoFields.length - 1 || isSubmitting
+                        }
+                        onClick={() => movePhoto(index, index + 1)}
+                        aria-label={`Move photo ${index + 1} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={isSubmitting}
+                      onClick={() => removePhoto(index)}
+                      aria-label={`Remove photo ${index + 1}`}
+                      title="Remove photo"
+                      className="text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor={`event-photo-alt-${index}`}
+                        className={labelClass}
+                      >
+                        Alt text <span className="text-crimson">*</span>
+                      </label>
+                      <input
+                        id={`event-photo-alt-${index}`}
+                        type="text"
+                        maxLength={MAX_IMAGE_ALT_LENGTH}
+                        placeholder="Describe this photo for screen readers"
+                        aria-invalid={altError ? true : undefined}
+                        className={inputClass}
+                        {...register(`photos.${index}.altText`)}
+                      />
+                      {altError && (
+                        <p className={errorClass}>{altError.message}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`event-photo-caption-${index}`}
+                        className={labelClass}
+                      >
+                        Caption (optional)
+                      </label>
+                      <input
+                        id={`event-photo-caption-${index}`}
+                        type="text"
+                        maxLength={MAX_IMAGE_CAPTION_LENGTH}
+                        placeholder="Short caption shown in the lightbox"
+                        aria-invalid={captionError ? true : undefined}
+                        className={inputClass}
+                        {...register(`photos.${index}.caption`)}
+                      />
+                      {captionError && (
+                        <p className={errorClass}>{captionError.message}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(errors.photos?.message || errors.photos?.root?.message) && (
+          <p className={errorClass}>
+            {errors.photos?.message || errors.photos?.root?.message}
+          </p>
+        )}
+      </div>
+
       {/* Actions */}
       <div className="border-t border-border pt-6 flex flex-wrap items-center justify-end gap-3">
-        <Button asChild type="button" variant="outline" disabled={isSubmitting}>
+        <Button
+          asChild
+          type="button"
+          variant="outline"
+          disabled={isSubmitting || isUploadingAny}
+        >
           <Link href="/admin/events">Cancel</Link>
         </Button>
-        <Button type="submit" variant="forest" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          variant="forest"
+          disabled={isSubmitting || isUploadingAny}
+        >
           {isSubmitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
               {mode === "create" ? "Creating…" : "Saving…"}
+            </>
+          ) : isUploadingAny ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Uploading images…
             </>
           ) : mode === "create" ? (
             "Create event"

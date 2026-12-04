@@ -106,6 +106,8 @@ export default async function AdminEventsPage({
         startDate: true,
         city: true,
         status: true,
+        coverImageUrl: true,
+        coverImageAlt: true,
       },
     });
   } catch (err) {
@@ -121,6 +123,8 @@ export default async function AdminEventsPage({
     startDateLabel: formatCalendarDateShort(event.startDate),
     city: event.city,
     status: event.status,
+    coverImageUrl: event.coverImageUrl,
+    coverImageAlt: event.coverImageAlt,
   }));
 
   return (

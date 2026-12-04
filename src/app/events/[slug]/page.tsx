@@ -1,4 +1,6 @@
 import { BrandCard } from "@/components/site/BrandCard";
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
+import { EventPhotosSection } from "@/components/site/EventPhotosSection";
 import {
   Section,
   SectionHeader,
@@ -7,10 +9,9 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   buildEventJsonLd,
-  getDefaultShareImageUrl,
   getEventCanonicalUrl,
   getEventDisplayTitle,
-  resolveEventCoverImageUrl,
+  getEventShareImageUrl,
   serializeJsonLd,
   SITE_NAME,
   truncatePlainText,
@@ -22,7 +23,6 @@ import {
 } from "@/lib/public-events";
 import { ArrowLeft, ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -64,8 +64,8 @@ export async function generateMetadata({
     truncatePlainText(e.description, 155) ||
     (fallbackSummary ? `${fallbackSummary}.` : undefined);
   const canonicalUrl = getEventCanonicalUrl(e.slug);
-  const shareImage =
-    resolveEventCoverImageUrl(e.coverImageUrl) ?? getDefaultShareImageUrl();
+  const shareImage = getEventShareImageUrl(e.coverImageUrl);
+  const shareImageAlt = e.coverImageAlt || primaryTitle;
 
   return {
     title,
@@ -79,7 +79,7 @@ export async function generateMetadata({
       url: canonicalUrl,
       siteName: SITE_NAME,
       type: "article",
-      images: [{ url: shareImage, alt: primaryTitle }],
+      images: [{ url: shareImage, alt: shareImageAlt }],
     },
     twitter: {
       card: "summary_large_image",
@@ -113,6 +113,12 @@ export default async function EventDetailPage({
         <AboutEventSection description={event.description} />
         {event.artists.length > 0 && (
           <ArtistsSection artists={event.artists} status={event.status} />
+        )}
+        {event.photos.length > 0 && (
+          <EventPhotosSection
+            photos={event.photos}
+            eventTitle={event.yakshaganaTitle || event.title}
+          />
         )}
         <ClosingStrip event={event} />
         <SectionSeparator />
@@ -167,12 +173,13 @@ function EventHero({ event }: { event: PublicEventItem }) {
   return (
     <section className="relative min-h-[72svh] w-full overflow-hidden bg-forest-deep text-cream">
       <div className="absolute inset-0">
-        <Image
+        <CloudinaryImage
           src={event.image}
-          alt={primaryHeading}
+          alt={event.coverImageAlt || primaryHeading}
           fill
+          sizes="100vw"
           className="object-cover object-center opacity-70"
-          priority
+          preload
         />
         <div className="absolute inset-0 bg-linear-to-b from-forest-deep/80 via-forest-deep/45 to-forest-deep" />
         <div

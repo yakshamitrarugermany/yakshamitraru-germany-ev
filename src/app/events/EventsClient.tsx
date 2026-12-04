@@ -2,6 +2,7 @@
 
 import { BookSection } from "@/components/site/BookSection";
 import { BrandCard } from "@/components/site/BrandCard";
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { EmptyState } from "@/components/site/EmptyState";
 import { EventCard, FeaturedEventCard } from "@/components/site/EventCard";
 import { FilterSelect } from "@/components/site/FilterSelect";
@@ -24,7 +25,6 @@ import type {
   UpcomingEventOption,
 } from "@/lib/public-events";
 import { Calendar, Filter, MapPin } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -217,6 +217,7 @@ export default function EventsClient({
                         city={e.location}
                         venue={e.organizer || undefined}
                         image={e.image}
+                        imageAlt={e.coverImageAlt}
                         status={e.status}
                         reservationUrl={e.reservationUrl}
                         artists={e.artists}
@@ -311,9 +312,9 @@ function PastRow({ event }: { event: PublicEventItem }) {
     <li className="list-none">
       <article className="group relative flex flex-row items-stretch overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-300 hover:border-saffron-deep/60 hover-lift has-[a[data-card-link]:focus-visible]:ring-2 has-[a[data-card-link]:focus-visible]:ring-ink has-[a[data-card-link]:focus-visible]:ring-offset-2 has-[a[data-card-link]:focus-visible]:ring-offset-secondary">
         <div className="relative w-28 sm:w-32 md:w-[40%] lg:w-[42%] shrink-0 self-stretch aspect-4/5 sm:aspect-square md:aspect-auto md:min-h-48 lg:min-h-52 overflow-hidden bg-forest-deep/10">
-          <Image
+          <CloudinaryImage
             src={event.image}
-            alt=""
+            alt={event.coverImageAlt || primaryHeading}
             fill
             sizes="(max-width: 639px) 112px, (max-width: 767px) 128px, (max-width: 1023px) 40vw, 22vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"

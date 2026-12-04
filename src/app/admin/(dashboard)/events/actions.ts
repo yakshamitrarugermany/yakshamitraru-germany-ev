@@ -2,6 +2,12 @@
 
 import { auth } from "@/lib/auth";
 import {
+  deleteCloudinaryAssets,
+  validateServerCloudinaryAsset,
+} from "@/lib/cloudinary";
+import { MAX_EVENT_PHOTOS } from "@/lib/cloudinary-utils";
+import { logDbError } from "@/lib/db-error";
+import {
   isValidHttpUrl,
   normalizeEventArtists,
   parseCalendarDateToUtcDate,
@@ -74,6 +80,87 @@ function extractFieldErrors(
   return fieldErrors;
 }
 
+function validateEventImagesOnServer(
+  data: EventFormValues,
+): EventActionResult | null {
+  const hasCover = Boolean(data.coverImageUrl || data.coverImagePublicId);
+
+  if (data.status === "PUBLISHED" && !hasCover) {
+    return {
+      success: false,
+      error: "A cover image is required to save an event as Published.",
+      fieldErrors: {
+        coverImageUrl:
+          "A cover image is required to save an event as Published.",
+      },
+    };
+  }
+
+  if (hasCover) {
+    if (
+      !validateServerCloudinaryAsset(
+        data.coverImageUrl,
+        data.coverImagePublicId,
+      )
+    ) {
+      return {
+        success: false,
+        error: "Invalid cover image URL or asset ID.",
+        fieldErrors: {
+          coverImageUrl:
+            "Cover image must be uploaded through Cloudinary in the events folder.",
+        },
+      };
+    }
+
+    if (!data.coverImageAlt.trim()) {
+      return {
+        success: false,
+        error: "Please check the highlighted fields and try again.",
+        fieldErrors: {
+          coverImageAlt: "Alt text is required when a cover image is set",
+        },
+      };
+    }
+  }
+
+  if (data.photos.length > MAX_EVENT_PHOTOS) {
+    return {
+      success: false,
+      error: `You can add at most ${MAX_EVENT_PHOTOS} event photos.`,
+      fieldErrors: {
+        photos: `You can add at most ${MAX_EVENT_PHOTOS} event photos`,
+      },
+    };
+  }
+
+  const seenPhotoIds = new Set<string>();
+  for (const photo of data.photos) {
+    if (!validateServerCloudinaryAsset(photo.url, photo.publicId)) {
+      return {
+        success: false,
+        error: "One or more event photos have an invalid image URL or asset ID.",
+        fieldErrors: {
+          photos:
+            "Every event photo must be uploaded through Cloudinary in the events folder.",
+        },
+      };
+    }
+    if (seenPhotoIds.has(photo.publicId)) {
+      return {
+        success: false,
+        error: "Duplicate event photos are not allowed.",
+        fieldErrors: {
+          photos: "Duplicate event photos were detected. Please remove duplicates.",
+        },
+      };
+    }
+    seenPhotoIds.add(photo.publicId);
+  }
+
+  return null;
+}
+
 export async function createEventAction(
   rawInput: EventFormValues,
 ): Promise<EventActionResult> {
@@ -112,7 +199,13 @@ export async function createEventAction(
     };
   }
 
+  const imageValidationError = validateEventImagesOnServer(data);
+  if (imageValidationError) {
+    return imageValidationError;
+  }
+
   const artists = normalizeEventArtists(data.artists);
+  const hasCover = Boolean(data.coverImageUrl && data.coverImagePublicId);
 
   try {
     let finalSlug = data.slug;
@@ -152,6 +245,9 @@ export async function createEventAction(
           country: data.country || "Germany",
           bookingRequired: data.bookingRequired,
           status: data.status,
+          coverImageUrl: hasCover ? data.coverImageUrl : null,
+          coverImagePublicId: hasCover ? data.coverImagePublicId : null,
+          coverImageAlt: hasCover ? data.coverImageAlt : null,
           createdById: session.user.id,
         },
         select: { id: true, slug: true },
@@ -164,6 +260,21 @@ export async function createEventAction(
             name: artist.name,
             role: artist.role,
             sortOrder: index + 1,
+          })),
+        });
+      }
+
+      if (data.photos.length > 0) {
+        await tx.media.createMany({
+          data: data.photos.map((photo, index) => ({
+            type: "PHOTO",
+            eventId: event.id,
+            cloudinaryUrl: photo.url,
+            cloudinaryPublicId: photo.publicId,
+            altText: photo.altText,
+            title: photo.caption || null,
+            sortOrder: index + 1,
+            uploadedById: session.user.id,
           })),
         });
       }
@@ -187,7 +298,7 @@ export async function createEventAction(
         },
       };
     }
-    console.error("Failed to create event:", err instanceof Error ? err.name : "UnknownError");
+    logDbError("admin/events/create", "Failed to create event.", err);
     return {
       success: false,
       error: "Could not save the event right now. Please try again.",
@@ -208,10 +319,35 @@ export async function updateEventAction(
     return { success: false, error: "Invalid event ID." };
   }
 
-  const existing = await prisma.event.findUnique({
-    where: { id: eventId },
-    select: { id: true, slug: true },
-  });
+  let existing;
+  try {
+    existing = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        id: true,
+        slug: true,
+        coverImagePublicId: true,
+        media: {
+          where: { type: "PHOTO" },
+          select: {
+            id: true,
+            cloudinaryPublicId: true,
+          },
+        },
+      },
+    });
+  } catch (err) {
+    logDbError(
+      "admin/events/update",
+      "Failed to load existing event before update.",
+      err,
+    );
+    return {
+      success: false,
+      error: "Could not update the event right now. Please try again.",
+    };
+  }
+
   if (!existing) {
     return { success: false, error: "Event not found." };
   }
@@ -246,7 +382,28 @@ export async function updateEventAction(
     };
   }
 
+  const imageValidationError = validateEventImagesOnServer(data);
+  if (imageValidationError) {
+    return imageValidationError;
+  }
+
   const artists = normalizeEventArtists(data.artists);
+  const hasCover = Boolean(data.coverImageUrl && data.coverImagePublicId);
+
+  const existingMediaByPublicId = new Map<string, string>();
+  for (const row of existing.media) {
+    if (row.cloudinaryPublicId) {
+      existingMediaByPublicId.set(row.cloudinaryPublicId, row.id);
+    }
+  }
+
+  const incomingPhotoPublicIds = new Set(data.photos.map((p) => p.publicId));
+  const removedMediaRows = existing.media.filter(
+    (row) =>
+      !row.cloudinaryPublicId ||
+      !incomingPhotoPublicIds.has(row.cloudinaryPublicId),
+  );
+  const removedMediaIds = removedMediaRows.map((row) => row.id);
 
   try {
     let finalSlug = data.slug;
@@ -287,6 +444,9 @@ export async function updateEventAction(
           country: data.country || "Germany",
           bookingRequired: data.bookingRequired,
           status: data.status,
+          coverImageUrl: hasCover ? data.coverImageUrl : null,
+          coverImagePublicId: hasCover ? data.coverImagePublicId : null,
+          coverImageAlt: hasCover ? data.coverImageAlt : null,
         },
         select: { id: true, slug: true },
       });
@@ -306,8 +466,69 @@ export async function updateEventAction(
         });
       }
 
+      if (removedMediaIds.length > 0) {
+        await tx.media.deleteMany({
+          where: { id: { in: removedMediaIds } },
+        });
+      }
+
+      for (let index = 0; index < data.photos.length; index += 1) {
+        const photo = data.photos[index];
+        const existingMediaId = existingMediaByPublicId.get(photo.publicId);
+
+        if (existingMediaId) {
+          await tx.media.update({
+            where: { id: existingMediaId },
+            data: {
+              cloudinaryUrl: photo.url,
+              altText: photo.altText,
+              title: photo.caption || null,
+              sortOrder: index + 1,
+            },
+          });
+        } else {
+          await tx.media.create({
+            data: {
+              type: "PHOTO",
+              eventId,
+              cloudinaryUrl: photo.url,
+              cloudinaryPublicId: photo.publicId,
+              altText: photo.altText,
+              title: photo.caption || null,
+              sortOrder: index + 1,
+              uploadedById: session.user.id,
+            },
+          });
+        }
+      }
+
       return event;
     });
+
+    const retainedPublicIds = new Set<string>(incomingPhotoPublicIds);
+    if (hasCover) {
+      retainedPublicIds.add(data.coverImagePublicId);
+    }
+
+    const publicIdsToDelete: string[] = [];
+    if (
+      existing.coverImagePublicId &&
+      !retainedPublicIds.has(existing.coverImagePublicId)
+    ) {
+      publicIdsToDelete.push(existing.coverImagePublicId);
+    }
+    for (const row of removedMediaRows) {
+      if (
+        row.cloudinaryPublicId &&
+        !retainedPublicIds.has(row.cloudinaryPublicId)
+      ) {
+        publicIdsToDelete.push(row.cloudinaryPublicId);
+      }
+    }
+
+    if (publicIdsToDelete.length > 0) {
+      await deleteCloudinaryAssets(publicIdsToDelete);
+    }
 
     revalidatePath("/");
     revalidatePath("/admin/events");
@@ -329,7 +550,7 @@ export async function updateEventAction(
         },
       };
     }
-    console.error("Failed to update event:", err instanceof Error ? err.name : "UnknownError");
+    logDbError("admin/events/update", "Failed to update event.", err);
     return {
       success: false,
       error: "Could not update the event right now. Please try again.",
@@ -352,17 +573,39 @@ export async function deleteEventAction(
   try {
     const existing = await prisma.event.findUnique({
       where: { id: eventId },
-      select: { id: true, slug: true },
+      select: {
+        id: true,
+        slug: true,
+        coverImagePublicId: true,
+        media: {
+          select: {
+            id: true,
+            cloudinaryPublicId: true,
+          },
+        },
+      },
     });
 
     if (!existing) {
       return { success: false, error: "Event not found." };
     }
 
-    // Related Inquiries and Media keep existing with eventId set to null via onDelete: SetNull
-    await prisma.event.delete({
-      where: { id: eventId },
+    await prisma.$transaction(async (tx) => {
+      await tx.media.deleteMany({
+        where: { eventId },
+      });
+
+      await tx.event.delete({
+        where: { id: eventId },
+      });
     });
+
+    const publicIdsToDelete = [
+      existing.coverImagePublicId,
+      ...existing.media.map((row) => row.cloudinaryPublicId),
+    ];
+
+    await deleteCloudinaryAssets(publicIdsToDelete);
 
     revalidatePath("/");
     revalidatePath("/admin/events");
@@ -371,7 +614,7 @@ export async function deleteEventAction(
 
     return { success: true, id: existing.id, slug: existing.slug };
   } catch (err) {
-    console.error("Failed to delete event:", err instanceof Error ? err.name : "UnknownError");
+    logDbError("admin/events/delete", "Failed to delete event.", err);
     return {
       success: false,
       error: "Could not delete the event right now. Please try again.",
