@@ -1,6 +1,11 @@
 "use client";
 
 import { BrandCard } from "@/components/site/BrandCard";
+import { FormattedTestimonialText } from "@/components/site/FormattedTestimonialText";
+import {
+  getTestimonialVisibleText,
+  parseTestimonialMarkup,
+} from "@/lib/testimonial-format";
 import type { PublicTestimonial } from "@/lib/testimonials-types";
 import { MapPin, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -31,8 +36,9 @@ export function TestimonialCard({
   highlighted?: boolean;
   onToggleExpand?: () => void;
 }) {
-  const paragraphs = item.text.split("\n\n");
-  const isLong = item.text.length > 360 || paragraphs.length > 2;
+  const paragraphs = parseTestimonialMarkup(item.text);
+  const visibleText = getTestimonialVisibleText(item.text);
+  const isLong = visibleText.length > 360 || paragraphs.length > 2;
   const isActive = expanded;
 
   const locationText = [item.city, item.country].filter(Boolean).join(", ");
@@ -86,11 +92,11 @@ export function TestimonialCard({
             isLong && !expanded ? "line-clamp-6" : ""
           }`}
         >
-          {paragraphs.map((paragraph, idx) => (
-            <p key={idx} className="text-pretty">
-              {paragraph}
-            </p>
-          ))}
+          <FormattedTestimonialText
+            text={item.text}
+            mode="paragraphs"
+            paragraphClassName="text-pretty"
+          />
         </blockquote>
 
         {isLong && (

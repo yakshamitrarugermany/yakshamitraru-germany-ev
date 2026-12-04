@@ -7,6 +7,8 @@ import {
   updateTestimonialDetailsAction,
 } from "@/app/admin/(dashboard)/testimonials/actions";
 import { TESTIMONIAL_ROLES } from "@/app/testimonials/schema";
+import { AdminTestimonialTextEditor } from "@/components/admin/AdminTestimonialTextEditor";
+import { FormattedTestimonialText } from "@/components/site/FormattedTestimonialText";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +32,13 @@ import type {
   TestimonialStatus,
 } from "@/generated/prisma/enums";
 import { showAdminErrorToast, showAdminSuccessToast } from "@/lib/admin-toast";
+import {
+  getTestimonialVisibleLength,
+  getTestimonialVisibleText,
+  parseTestimonialMarkup,
+  TESTIMONIAL_TEXT_MAX_LENGTH,
+  TESTIMONIAL_TEXT_MIN_LENGTH,
+} from "@/lib/testimonial-format";
 import {
   TESTIMONIAL_LANGUAGES,
   TESTIMONIAL_LANGUAGE_LABELS,
@@ -83,9 +92,11 @@ interface EditDetailsDraft {
   name: string;
   affiliation: string;
   role: string;
+  event: string;
   city: string;
   country: string;
   language: TestimonialLang;
+  text: string;
 }
 
 const TAB_EMPTY_STATES: Record<
@@ -116,8 +127,10 @@ const TAB_CONFIG = TESTIMONIAL_STATUS_VALUES.map((status) => ({
 }));
 
 function isLongReview(text: string): boolean {
-  if (text.length > 240) return true;
-  return text.split(/\r?\n/).length > 3;
+  const visible = getTestimonialVisibleText(text);
+  if (visible.length > 240) return true;
+  if (parseTestimonialMarkup(text).length > 2) return true;
+  return visible.split(/\r?\n/).length > 3;
 }
 
 function normalizeRoleForSelect(role: string | null): string {
@@ -211,9 +224,11 @@ export function AdminTestimonialsManager({
       name: item.name,
       affiliation: item.affiliation ?? "",
       role: normalizeRoleForSelect(item.role),
+      event: item.event ?? "",
       city: item.city ?? "",
       country: item.country ?? "",
       language: item.language,
+      text: item.text,
     });
     setEditError(null);
   }
@@ -233,8 +248,10 @@ export function AdminTestimonialsManager({
 
     const trimmedName = editDraft.name.trim();
     const trimmedAffiliation = editDraft.affiliation.trim();
+    const trimmedEvent = editDraft.event.trim();
     const trimmedCity = editDraft.city.trim();
     const trimmedCountry = editDraft.country.trim();
+    const visibleTextLength = getTestimonialVisibleLength(editDraft.text);
 
     if (trimmedName.length < 2) {
       setEditError("Name must be at least 2 characters.");
@@ -248,12 +265,28 @@ export function AdminTestimonialsManager({
       setEditError("Affiliation must be 150 characters or fewer.");
       return;
     }
+    if (trimmedEvent.length > 120) {
+      setEditError("Event or venue must be 120 characters or fewer.");
+      return;
+    }
     if (trimmedCity.length > 80) {
       setEditError("City must be 80 characters or fewer.");
       return;
     }
     if (trimmedCountry.length > 80) {
       setEditError("Country must be 80 characters or fewer.");
+      return;
+    }
+    if (visibleTextLength < TESTIMONIAL_TEXT_MIN_LENGTH) {
+      setEditError(
+        `Review must be at least ${TESTIMONIAL_TEXT_MIN_LENGTH} characters (excluding formatting).`,
+      );
+      return;
+    }
+    if (visibleTextLength > TESTIMONIAL_TEXT_MAX_LENGTH) {
+      setEditError(
+        `Review must be ${TESTIMONIAL_TEXT_MAX_LENGTH} characters or fewer (excluding formatting).`,
+      );
       return;
     }
 
@@ -264,14 +297,16 @@ export function AdminTestimonialsManager({
         name: trimmedName,
         affiliation: trimmedAffiliation,
         role: editDraft.role,
+        event: trimmedEvent,
         city: trimmedCity,
         country: trimmedCountry,
         language: editDraft.language,
+        text: editDraft.text,
       });
       if (result.success) {
         cancelEditingDetails();
         showAdminSuccessToast(
-          "Review details updated.",
+          "Review updated.",
           "admin-testimonial-details",
         );
         router.refresh();
@@ -280,7 +315,7 @@ export function AdminTestimonialsManager({
       }
     } catch {
       showAdminErrorToast(
-        "Could not update the review details right now. Please try again.",
+        "Could not update the review right now. Please try again.",
         "admin-testimonial-details-error",
       );
     } finally {
@@ -561,17 +596,12 @@ export function AdminTestimonialsManager({
                     </div>
                   </div>
 
-                  {/* Inline Edit details panel (metadata only, review text never editable) */}
+                  {/* Inline edit panel */}
                   {isEditingThis && (
                     <form
                       onSubmit={(e) => handleSaveDetails(e, item)}
                       noValidate
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape" && !isBusy) {
-                          cancelEditingDetails();
-                        }
-                      }}
-                      aria-label={`Edit details for ${item.name}`}
+                      aria-label={`Edit review from ${item.name}`}
                       className="rounded-xl border border-forest-deep/20 bg-background/70 p-4 sm:p-5 space-y-4"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -656,6 +686,31 @@ export function AdminTestimonialsManager({
                               ))}
                             </SelectContent>
                           </Select>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`edit-event-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Event or venue
+                          </label>
+                          <input
+                            id={`edit-event-${item.id}`}
+                            type="text"
+                            value={editDraft.event}
+                            maxLength={120}
+                            disabled={isBusy}
+                            placeholder="e.g. Yaksha Sankranthi, Diwali Bonn"
+                            onChange={(e) => {
+                              setEditDraft({
+                                ...editDraft,
+                                event: e.target.value,
+                              });
+                              if (editError) setEditError(null);
+                            }}
+                            className={inputClass}
+                          />
                         </div>
 
                         <div>
@@ -753,6 +808,32 @@ export function AdminTestimonialsManager({
                             </SelectContent>
                           </Select>
                         </div>
+
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label
+                            id={`edit-text-label-${item.id}`}
+                            htmlFor={`edit-text-${item.id}`}
+                            className={fieldLabelClass}
+                          >
+                            Testimonial text{" "}
+                            <span className="text-crimson">*</span>
+                          </label>
+                          <AdminTestimonialTextEditor
+                            key={item.id}
+                            id={`edit-text-${item.id}`}
+                            labelId={`edit-text-label-${item.id}`}
+                            value={editDraft.text}
+                            lang={editDraft.language}
+                            disabled={isBusy}
+                            minHeightClass="min-h-[120px]"
+                            onChange={(nextText) => {
+                              setEditDraft((prev) =>
+                                prev ? { ...prev, text: nextText } : prev,
+                              );
+                              if (editError) setEditError(null);
+                            }}
+                          />
+                        </div>
                       </div>
 
                       {editError && (
@@ -767,7 +848,7 @@ export function AdminTestimonialsManager({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Cancel editing details for ${item.name}`}
+                          aria-label={`Cancel editing review from ${item.name}`}
                           onClick={cancelEditingDetails}
                         >
                           Cancel
@@ -777,7 +858,7 @@ export function AdminTestimonialsManager({
                           variant="forest"
                           size="sm"
                           disabled={isBusy}
-                          aria-label={`Save details for ${item.name}`}
+                          aria-label={`Save changes for ${item.name}`}
                         >
                           {isThisRowBusy &&
                           busyAction?.action === "editDetails" ? (
@@ -791,39 +872,52 @@ export function AdminTestimonialsManager({
                               aria-hidden="true"
                             />
                           )}
-                          Save details
+                          Save changes
                         </Button>
                       </div>
                     </form>
                   )}
 
-                  {/* Review body (read-only) */}
-                  <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground leading-relaxed">
-                    <p
-                      lang={item.language}
-                      className={cn(
-                        "whitespace-pre-wrap",
-                        longText && !isExpanded && "line-clamp-4",
-                      )}
-                    >
-                      {item.text}
-                    </p>
-                    {longText && (
-                      <button
-                        type="button"
-                        onClick={() => toggleExpanded(item.id)}
-                        aria-expanded={isExpanded}
-                        aria-label={
-                          isExpanded
-                            ? `Show less of ${item.name}'s review`
-                            : `Show more of ${item.name}'s review`
+                  {/* Review body */}
+                  {!isEditingThis && (
+                    <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground leading-relaxed">
+                      <div
+                        lang={item.language}
+                        style={
+                          item.language === "kn"
+                            ? {
+                                fontFamily:
+                                  'var(--font-manrope), "Noto Sans Kannada", "Tunga", "Nirmala UI", sans-serif',
+                              }
+                            : undefined
                         }
-                        className="mt-2 text-xs font-medium text-forest-deep hover:underline underline-offset-4 cursor-pointer"
+                        className={cn(
+                          "space-y-2.5",
+                          longText && !isExpanded && "line-clamp-4",
+                        )}
                       >
-                        {isExpanded ? "Show less" : "Show more"}
-                      </button>
-                    )}
-                  </div>
+                        <FormattedTestimonialText
+                          text={item.text}
+                          mode="paragraphs"
+                        />
+                      </div>
+                      {longText && (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpanded(item.id)}
+                          aria-expanded={isExpanded}
+                          aria-label={
+                            isExpanded
+                              ? `Show less of ${item.name}'s review`
+                              : `Show more of ${item.name}'s review`
+                          }
+                          className="mt-2 text-xs font-medium text-forest-deep hover:underline underline-offset-4 cursor-pointer"
+                        >
+                          {isExpanded ? "Show less" : "Show more"}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Row actions */}
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -1038,11 +1132,11 @@ export function AdminTestimonialsManager({
                         variant="outline"
                         size="sm"
                         disabled={isBusy}
-                        aria-label={`Edit details for ${item.name}`}
+                        aria-label={`Edit review from ${item.name}`}
                         onClick={() => startEditingDetails(item)}
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit details
+                        Edit
                       </Button>
                     )}
 

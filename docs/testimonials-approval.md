@@ -38,9 +38,16 @@ The admin UI displays statuses using the same terminology as Events while keepin
 - On **Published**, click **Move to draft** (`status = 'PENDING'`) or **Archive** (`status = 'REJECTED'`) to immediately remove a review from `/` and `/testimonials`. Leaving **Published** resets its `sortOrder` to `0` and renumbers the remaining published reviews (`1..n`) in one transaction.
 - On **Archived**, click **Publish** or **Move to draft** to restore a review.
 
-### Editing a reviewer's details
+### Adding a testimonial from the admin panel
 
-- Click **Edit details** on any review (**Draft**, **Published**, or **Archived**) to adjust the reviewer's displayed name (2–100 characters), affiliation (up to 150 characters), role, city, country, and language (`English`, `Deutsch`, `Kannada`). The review text itself cannot be edited. Changes take effect immediately on `/` and `/testimonials`.
+- Click **Add testimonial** on `/admin/testimonials` (`/admin/testimonials/new`) to add a review collected offline (only add testimonials you have permission to publish).
+- Admin-added testimonials are stored with `source = 'ADMIN'` and `consentGiven = true`, defaulting to **Draft** (`PENDING`) unless **Published** or **Archived** is selected. Publishing appends `sortOrder = max + 1` in a transaction.
+- Language (`kn` or `en`) is detected automatically on creation and can be adjusted afterwards via **Edit**.
+- The text editor supports **Bold**, *Italic* (via toolbar or `Ctrl/Cmd+B` and `Ctrl/Cmd+I`), and paragraphs. Formatting is stored as plain text with `**bold**` and `*italic*` markers, with the 30–1500 character limit counted on visible text.
+
+### Editing a testimonial
+
+- Click **Edit** on any review (**Draft**, **Published**, or **Archived**) to update the reviewer's displayed name (2–100 characters), affiliation (up to 150 characters), role, event or venue (up to 120 characters), city, country, language (`English`, `Deutsch`, `Kannada`), and review text (with **Bold**, *Italic*, and paragraphs). Saving overwrites the review directly and takes effect immediately on `/` and `/testimonials`.
 
 ### Permanently deleting a review
 
