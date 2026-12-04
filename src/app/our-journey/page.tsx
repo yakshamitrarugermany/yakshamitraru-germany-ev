@@ -71,12 +71,8 @@ export default function OurJourneyPage() {
             <span>The Beginning</span>
           </div>
           <h2 className="mt-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.02] text-forest-deep text-balance">
-            Where It All Began.
+            The History.
           </h2>
-          <p className="mt-8 text-base md:text-lg text-ink-soft leading-relaxed">
-            Every achiever has a story, so does{" "}
-            <strong>Yakshamitraru Germany!</strong>
-          </p>
           <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
             Apurva Beleyur’s quest to reconnect to his artistic roots led him to
             initiate a discussion with a friend (Due to GDPR restriction, name
@@ -90,13 +86,19 @@ export default function OurJourneyPage() {
             introduced for the first time by the expats in Europe.
           </p>
           <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            The duo performed Yakshagana &quot;Babruvahana KaLaga&quot; (Along
+            The duo performed Yakshagana &quot;Babruvahana Kalaga&quot; (Along
             with a supporting character by Loukya Balasubramaniam) which
             received standing applause from the audience and the door to
-            <strong>Yakshagana in Europe</strong> opened up. Since then, the duo
-            have performed a number of shows together within Germany until 2020
-            and a group formed under the name
-            <strong>Yakshamitraru</strong>.
+            <strong> Yakshagana in Europe</strong> opened up. Since then, the
+            duo have performed a number of shows together within Germany until
+            2020 under the informal name <strong>Yakshamitraru</strong>.
+          </p>
+          <h2 className="mt-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.02] text-forest-deep text-balance">
+            Where It All Began.
+          </h2>
+          <p className="mt-8 text-base md:text-lg text-ink-soft leading-relaxed">
+            Every achiever has a story, so does{" "}
+            <strong>Yakshamitraru Germany!</strong>
           </p>
           <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
             In 2021, while Europe was slowly healing from the Corona pandemic,
@@ -137,8 +139,8 @@ export default function OurJourneyPage() {
             team in Germany, France, Sweden, The Netherlands, Poland,
             Switzerland, Spain, Denmark and Finland.
           </p>
-          <p className="mt-4 text-base md:text-lg leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            <strong className="bg-[radial-gradient(ellipse_at_70%_40%,#5a0d18_0%,#2a060b_55%,#1a0308_100%)] bg-clip-text text-transparent">
+          <p className="mt-4 text-base md:text-lg rounded-lg bg-[radial-gradient(ellipse_at_70%_40%,#5a0d18_0%,#2a060b_55%,#1a0308_100%)] px-5 py-4 text-saffron leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            <strong>
               Yakshamitraru Germany created the Yakshagana wave in Europe.
             </strong>
           </p>

@@ -1,4 +1,4 @@
-import heroAsset from "@/assets/hero.jpg.asset.json";
+import { getDefaultShareImageUrl, SITE_NAME } from "@/lib/event-seo";
 import {
   getPublicEventsPageData,
   getUpcomingPublicEventOptions,
@@ -6,25 +6,41 @@ import {
   parsePastLimitParam,
   parseWhenParam,
 } from "@/lib/public-events";
+import { toAbsoluteSiteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import EventsClient from "./EventsClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Events & Tour Dates — Yakshamitraru Germany e.V.",
-  description:
-    "Yakshagana performances across Germany and Europe. Season calendar, past productions and tour map from Yakshamitraru Germany e.V.",
-  openGraph: {
-    title: "Events & Tour Dates — Yakshamitraru Germany e.V.",
-    description:
-      "Season calendar, past productions and tour map. Book Yakshagana for a European stage.",
-    images: [{ url: heroAsset.url }],
-  },
-  twitter: {
-    images: [heroAsset.url],
-  },
-};
+export function generateMetadata(): Metadata {
+  const title = `Events & Tour Dates — ${SITE_NAME}`;
+  const description =
+    "Upcoming and past Yakshagana performances, workshops and tour dates across Germany and Europe by Yakshamitraru Germany e.V.";
+  const canonicalUrl = toAbsoluteSiteUrl("/events");
+  const shareImage = getDefaultShareImageUrl();
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: SITE_NAME,
+      type: "website",
+      images: [{ url: shareImage }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [shareImage],
+    },
+  };
+}
 
 export default async function EventsPage({
   searchParams,

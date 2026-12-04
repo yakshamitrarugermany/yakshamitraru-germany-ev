@@ -39,14 +39,24 @@ export interface PublicEventItem {
   eventType: EventType;
   eventTypeLabel: string;
   location: string;
+  venueName: string | null;
+  address: string | null;
+  cityRaw: string | null;
+  countryRaw: string | null;
   iso: string;
   city: string;
   country: string;
   image: string;
+  coverImageUrl: string | null;
   status: "upcoming" | "past";
   yakshaganaTitle?: string | null;
   organisedBy?: string | null;
   artists: EventArtistItem[];
+}
+
+export interface PublishedEventSitemapEntry {
+  slug: string;
+  updatedAt: Date;
 }
 
 export interface PublicEventsPageData {
@@ -123,15 +133,18 @@ export function mapDbEventToEventItem(
   row: SelectedPublicEventRow,
   todayBerlinDate: Date = getBerlinTodayCalendarDate(),
 ): PublicEventItem {
-  const locationParts = [
-    row.venueName?.trim(),
-    row.address?.trim(),
-    row.city?.trim(),
-    row.country?.trim(),
-  ].filter(Boolean);
+  const venueName = row.venueName?.trim() || null;
+  const address = row.address?.trim() || null;
+  const cityRaw = row.city?.trim() || null;
+  const countryRaw = row.country?.trim() || null;
+  const coverImageUrl = row.coverImageUrl?.trim() || null;
 
-  const city = row.city?.trim() || row.venueName?.trim() || "";
-  const country = row.country?.trim() || "Germany";
+  const locationParts = [venueName, address, cityRaw, countryRaw].filter(
+    Boolean,
+  );
+
+  const city = cityRaw || venueName || "";
+  const country = countryRaw || "Germany";
   const location =
     locationParts.join(", ") || [city, country].filter(Boolean).join(", ");
 
@@ -162,10 +175,15 @@ export function mapDbEventToEventItem(
     eventType: row.eventType,
     eventTypeLabel: EVENT_TYPE_LABELS[row.eventType],
     location,
+    venueName,
+    address,
+    cityRaw,
+    countryRaw,
     iso: formatCalendarDateIso(row.startDate),
     city,
     country,
-    image: row.coverImageUrl?.trim() || DEFAULT_EVENT_IMAGE,
+    image: coverImageUrl || DEFAULT_EVENT_IMAGE,
+    coverImageUrl,
     status: isUpcoming ? "upcoming" : "past",
   };
 }
@@ -376,6 +394,38 @@ export async function getUpcomingPublicEventOptions(): Promise<
     logDbError(
       "public-events",
       "Failed to load upcoming event options from database.",
+      err,
+    );
+    return [];
+  }
+}
+
+export async function getPublishedEventSitemapEntries(): Promise<
+  PublishedEventSitemapEntry[]
+> {
+  if (!process.env.DATABASE_URL?.trim()) {
+    logDbError(
+      "sitemap",
+      "DATABASE_URL is not configured; returning static sitemap entries only.",
+    );
+    return [];
+  }
+
+  try {
+    return await prisma.event.findMany({
+      where: {
+        status: "PUBLISHED",
+      },
+      orderBy: [{ startDate: "desc" }, { updatedAt: "desc" }],
+      select: {
+        slug: true,
+        updatedAt: true,
+      },
+    });
+  } catch (err) {
+    logDbError(
+      "sitemap",
+      "Failed to load published events for sitemap.",
       err,
     );
     return [];
