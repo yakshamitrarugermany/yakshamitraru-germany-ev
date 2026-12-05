@@ -244,9 +244,12 @@ export function Lightbox({
                   <DialogDescription
                     className={cn(
                       "leading-relaxed",
-                      currentItem.caption
-                        ? "text-xs sm:text-sm text-cream/75"
-                        : "text-sm sm:text-base text-cream/90",
+                      currentItem.caption &&
+                        currentItem.caption === currentItem.alt
+                        ? "sr-only"
+                        : currentItem.caption
+                          ? "text-xs sm:text-sm text-cream/75"
+                          : "text-sm sm:text-base text-cream/90",
                     )}
                   >
                     {currentItem.alt}

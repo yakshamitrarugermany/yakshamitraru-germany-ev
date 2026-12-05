@@ -17,7 +17,9 @@ export const CLOUDINARY_ALLOWED_EXTENSIONS = [
 
 export const MAX_IMAGE_FILE_SIZE_MB = 10;
 export const MAX_IMAGE_FILE_SIZE_BYTES = MAX_IMAGE_FILE_SIZE_MB * 1024 * 1024;
-export const MAX_EVENT_PHOTOS = 12;
+export const MAX_EVENT_PHOTOS = 20;
+export const MAX_EVENT_VIDEOS = 12;
+export const MAX_EVENT_VIDEO_URL_LENGTH = 500;
 export const MAX_IMAGE_ALT_LENGTH = 250;
 export const MAX_IMAGE_CAPTION_LENGTH = 200;
 
@@ -112,4 +114,32 @@ export interface UploadedCloudinaryImage {
   public_id: string;
   width: number;
   height: number;
+}
+
+export function getDefaultEventCoverAlt(eventTitle: string): string {
+  const title = eventTitle.trim();
+  return title ? `Cover image for ${title}` : "Event cover image";
+}
+
+export function getDefaultEventPhotoAlt(
+  eventTitle: string,
+  index: number,
+  caption?: string | null,
+): string {
+  const trimmedCaption = caption?.trim();
+  if (trimmedCaption) return trimmedCaption;
+  const title = eventTitle.trim();
+  return title ? `Photo ${index + 1} from ${title}` : `Event photo ${index + 1}`;
+}
+
+export function getDefaultArtistImageAlt(
+  name: string,
+  role?: string | null,
+): string {
+  const trimmedName = name.trim();
+  const trimmedRole = role?.trim();
+  if (trimmedName && trimmedRole) {
+    return `${trimmedName}, ${trimmedRole}`;
+  }
+  return trimmedName || "Yakshagana artist";
 }

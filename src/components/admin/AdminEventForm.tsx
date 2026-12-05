@@ -22,6 +22,8 @@ import { Switch } from "@/components/ui/switch";
 import { showAdminErrorToast } from "@/lib/admin-toast";
 import {
   MAX_EVENT_PHOTOS,
+  MAX_EVENT_VIDEO_URL_LENGTH,
+  MAX_EVENT_VIDEOS,
   MAX_IMAGE_ALT_LENGTH,
   MAX_IMAGE_CAPTION_LENGTH,
   type UploadedCloudinaryImage,
@@ -30,6 +32,7 @@ import {
   EVENT_ARTIST_ROLE_SUGGESTIONS,
   EVENT_TYPE_LABELS,
   EVENT_TYPE_VALUES,
+  EVENT_VIDEO_PROVIDER_LABELS,
   getBerlinTodayDateString,
   MAX_EVENT_ARTIST_NAME_LENGTH,
   MAX_EVENT_ARTIST_ROLE_LENGTH,
@@ -37,6 +40,7 @@ import {
   MAX_EVENT_RESERVATION_URL_LENGTH,
   MAX_EVENT_TIME_TEXT_LENGTH,
   parseCalendarDateToUtcDate,
+  parseEventVideoUrl,
   POST_STATUS_LABELS,
   POST_STATUS_VALUES,
   slugifyEventTitle,
@@ -86,6 +90,9 @@ export function AdminEventForm({
   const router = useRouter();
   const [coverUploading, setCoverUploading] = useState(false);
   const [photosUploading, setPhotosUploading] = useState(false);
+  const [videoUploadingMap, setVideoUploadingMap] = useState<
+    Record<string, boolean>
+  >({});
 
   const berlinTodayStr = useMemo(() => getBerlinTodayDateString(), []);
 
@@ -122,6 +129,7 @@ export function AdminEventForm({
       coverImagePublicId: defaultValues?.coverImagePublicId ?? "",
       coverImageAlt: defaultValues?.coverImageAlt ?? "",
       photos: defaultValues?.photos ?? [],
+      videos: defaultValues?.videos ?? [],
     },
   });
 
@@ -145,6 +153,16 @@ export function AdminEventForm({
     name: "photos",
   });
 
+  const {
+    fields: videoFields,
+    append: appendVideo,
+    remove: removeVideo,
+    move: moveVideo,
+  } = useFieldArray({
+    control,
+    name: "videos",
+  });
+
   const watchedDescription = useWatch({ control, name: "description" }) ?? "";
   const watchedSlug = useWatch({ control, name: "slug" }) ?? "";
   const watchedSlugManual = useWatch({ control, name: "slugManuallyEdited" });
@@ -154,8 +172,10 @@ export function AdminEventForm({
     useWatch({ control, name: "coverImageUrl" }) ?? "";
   const watchedCoverImageAlt =
     useWatch({ control, name: "coverImageAlt" }) ?? "";
+  const watchedVideos = useWatch({ control, name: "videos" }) ?? [];
 
-  const isUploadingAny = coverUploading || photosUploading;
+  const videosUploading = Object.values(videoUploadingMap).some(Boolean);
+  const isUploadingAny = coverUploading || photosUploading || videosUploading;
 
   const titleRegistration = register("title");
   const slugRegistration = register("slug");
@@ -251,6 +271,34 @@ export function AdminEventForm({
       });
     }
     clearErrors("photos");
+  }
+
+  function handleVideoThumbnailUploaded(
+    index: number,
+    images: UploadedCloudinaryImage[],
+  ) {
+    const first = images[0];
+    if (!first) return;
+    setValue(`videos.${index}.thumbnailUrl`, first.secure_url, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`videos.${index}.thumbnailPublicId`, first.public_id, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    clearErrors([`videos.${index}.thumbnailUrl`, `videos.${index}.thumbnailPublicId`]);
+  }
+
+  function handleRemoveVideoThumbnail(index: number) {
+    setValue(`videos.${index}.thumbnailUrl`, "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`videos.${index}.thumbnailPublicId`, "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   }
 
   return (
@@ -900,13 +948,13 @@ export function AdminEventForm({
 
             <div>
               <label htmlFor="event-cover-alt" className={labelClass}>
-                Cover image alt text <span className="text-crimson">*</span>
+                Cover image alt text (optional)
               </label>
               <input
                 id="event-cover-alt"
                 type="text"
                 maxLength={MAX_IMAGE_ALT_LENGTH}
-                placeholder="Describe what is shown in the cover image"
+                placeholder="Optional — defaults to the event name"
                 aria-invalid={errors.coverImageAlt ? true : undefined}
                 aria-describedby={
                   errors.coverImageAlt
@@ -917,9 +965,8 @@ export function AdminEventForm({
                 {...register("coverImageAlt")}
               />
               <p id="event-cover-alt-hint" className={helperClass}>
-                Required for accessibility when a cover image is set (e.g.
-                &ldquo;Yakshagana performer in traditional crown on stage in
-                Bonn&rdquo;).
+                Optional for accessibility. Leave blank to generate a default
+                from the event name.
               </p>
               {errors.coverImageAlt && (
                 <p id="event-cover-alt-error" className={errorClass}>
@@ -947,9 +994,9 @@ export function AdminEventForm({
             </span>
           </div>
           <p className="text-xs text-ink-soft mt-1">
-            Add up to {MAX_EVENT_PHOTOS} photos for the event page gallery. Alt
-            text is required for each photo; captions are optional. Order is the
-            display order.
+            Add up to {MAX_EVENT_PHOTOS} photos for the event page gallery.
+            Captions and alt text are optional (when left blank, alt text
+            defaults to the caption or event name). Order is the display order.
           </p>
         </div>
 
@@ -1054,13 +1101,13 @@ export function AdminEventForm({
                         htmlFor={`event-photo-alt-${index}`}
                         className={labelClass}
                       >
-                        Alt text <span className="text-crimson">*</span>
+                        Alt text (optional)
                       </label>
                       <input
                         id={`event-photo-alt-${index}`}
                         type="text"
                         maxLength={MAX_IMAGE_ALT_LENGTH}
-                        placeholder="Describe this photo for screen readers"
+                        placeholder="Optional — defaults to caption or event name"
                         aria-invalid={altError ? true : undefined}
                         className={inputClass}
                         {...register(`photos.${index}.altText`)}
@@ -1100,6 +1147,302 @@ export function AdminEventForm({
         {(errors.photos?.message || errors.photos?.root?.message) && (
           <p className={errorClass}>
             {errors.photos?.message || errors.photos?.root?.message}
+          </p>
+        )}
+      </div>
+
+      {/* Event videos */}
+      <div className="border-t border-border pt-6 space-y-4">
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-serif text-xl text-forest-deep">
+              Event videos
+            </h3>
+            <span className="font-mono text-xs tabular-nums text-ink-soft">
+              {videoFields.length} / {MAX_EVENT_VIDEOS}
+            </span>
+          </div>
+          <p className="text-xs text-ink-soft mt-1">
+            Add YouTube or Instagram video links with an uploaded thumbnail
+            image. Clicking a video on the event page opens the link in a new
+            tab. Order is the display order.
+          </p>
+        </div>
+
+        {videoFields.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border bg-background/60 px-4 py-5 text-sm text-ink-soft">
+            No event videos added yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {videoFields.map((field, index) => {
+              const currentVideo = watchedVideos[index];
+              const thumbnailUrl = currentVideo?.thumbnailUrl ?? "";
+              const currentUrl = currentVideo?.url ?? "";
+              const parsedVideo = parseEventVideoUrl(currentUrl);
+              const urlError = errors.videos?.[index]?.url;
+              const thumbError =
+                errors.videos?.[index]?.thumbnailUrl ||
+                errors.videos?.[index]?.thumbnailPublicId;
+              const titleError = errors.videos?.[index]?.title;
+              const altError = errors.videos?.[index]?.altText;
+              const isRowUploading = Boolean(videoUploadingMap[field.id]);
+
+              return (
+                <div
+                  key={field.id}
+                  className="rounded-xl border border-border bg-background/60 p-4 space-y-4"
+                >
+                  <input type="hidden" {...register(`videos.${index}.id`)} />
+                  <input
+                    type="hidden"
+                    {...register(`videos.${index}.thumbnailUrl`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`videos.${index}.thumbnailPublicId`)}
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-forest-deep/10 border border-forest-deep/20 px-2.5 py-0.5 font-mono text-xs font-medium text-forest-deep tabular-nums">
+                        #{index + 1}
+                      </span>
+                      {parsedVideo && (
+                        <span className="inline-flex items-center rounded-full border border-saffron/40 bg-saffron/20 px-2.5 py-0.5 text-xs font-medium text-forest-deep">
+                          {EVENT_VIDEO_PROVIDER_LABELS[parsedVideo.provider]}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={index === 0 || isSubmitting}
+                        onClick={() => moveVideo(index, index - 1)}
+                        aria-label={`Move video ${index + 1} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={
+                          index === videoFields.length - 1 || isSubmitting
+                        }
+                        onClick={() => moveVideo(index, index + 1)}
+                        aria-label={`Move video ${index + 1} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={isSubmitting || isRowUploading}
+                        onClick={() => {
+                          setVideoUploadingMap((prev) => {
+                            const next = { ...prev };
+                            delete next[field.id];
+                            return next;
+                          });
+                          removeVideo(index);
+                        }}
+                        aria-label={`Remove video ${index + 1}`}
+                        title="Remove video"
+                        className="text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                    <div className="space-y-3">
+                      <div>
+                        <label
+                          htmlFor={`event-video-url-${index}`}
+                          className={labelClass}
+                        >
+                          YouTube or Instagram link{" "}
+                          <span className="text-crimson">*</span>
+                        </label>
+                        <input
+                          id={`event-video-url-${index}`}
+                          type="url"
+                          maxLength={MAX_EVENT_VIDEO_URL_LENGTH}
+                          placeholder="https://www.youtube.com/watch?v=... or https://www.instagram.com/reel/..."
+                          aria-invalid={urlError ? true : undefined}
+                          className={inputClass}
+                          {...register(`videos.${index}.url`)}
+                        />
+                        {urlError && (
+                          <p className={errorClass}>{urlError.message}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`event-video-title-${index}`}
+                          className={labelClass}
+                        >
+                          Title / caption (optional)
+                        </label>
+                        <input
+                          id={`event-video-title-${index}`}
+                          type="text"
+                          maxLength={MAX_IMAGE_CAPTION_LENGTH}
+                          placeholder="e.g. Highlights from the evening"
+                          aria-invalid={titleError ? true : undefined}
+                          className={inputClass}
+                          {...register(`videos.${index}.title`)}
+                        />
+                        {titleError && (
+                          <p className={errorClass}>{titleError.message}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`event-video-alt-${index}`}
+                          className={labelClass}
+                        >
+                          Thumbnail alt text (optional)
+                        </label>
+                        <input
+                          id={`event-video-alt-${index}`}
+                          type="text"
+                          maxLength={MAX_IMAGE_ALT_LENGTH}
+                          placeholder="Describe the thumbnail for screen readers"
+                          aria-invalid={altError ? true : undefined}
+                          className={inputClass}
+                          {...register(`videos.${index}.altText`)}
+                        />
+                        {altError && (
+                          <p className={errorClass}>{altError.message}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <span className={labelClass}>
+                        Thumbnail image <span className="text-crimson">*</span>
+                      </span>
+
+                      {!thumbnailUrl ? (
+                        <ImageUploader
+                          multiple={false}
+                          maxFiles={1}
+                          disabled={isSubmitting}
+                          buttonLabel="Upload thumbnail"
+                          ariaLabel={`Upload thumbnail for video ${index + 1}`}
+                          onUploadComplete={(imgs) =>
+                            handleVideoThumbnailUploaded(index, imgs)
+                          }
+                          onUploadingChange={(busy) =>
+                            setVideoUploadingMap((prev) => ({
+                              ...prev,
+                              [field.id]: busy,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <div className="space-y-2.5">
+                          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted">
+                            <CloudinaryImage
+                              src={thumbnailUrl}
+                              alt={
+                                currentVideo?.altText ||
+                                currentVideo?.title ||
+                                `Video ${index + 1} thumbnail`
+                              }
+                              fill
+                              sizes="(max-width: 767px) 100vw, 340px"
+                              className="object-cover"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <ImageUploader
+                              compact
+                              multiple={false}
+                              maxFiles={1}
+                              disabled={isSubmitting}
+                              buttonLabel="Replace thumbnail"
+                              ariaLabel={`Replace thumbnail for video ${index + 1}`}
+                              onUploadComplete={(imgs) =>
+                                handleVideoThumbnailUploaded(index, imgs)
+                              }
+                              onUploadingChange={(busy) =>
+                                setVideoUploadingMap((prev) => ({
+                                  ...prev,
+                                  [field.id]: busy,
+                                }))
+                              }
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isSubmitting || isRowUploading}
+                              onClick={() => handleRemoveVideoThumbnail(index)}
+                              className="min-h-10 sm:min-h-8 text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {thumbError && (
+                        <p className={errorClass}>{thumbError.message}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isSubmitting || videoFields.length >= MAX_EVENT_VIDEOS}
+            onClick={() =>
+              appendVideo({
+                url: "",
+                thumbnailUrl: "",
+                thumbnailPublicId: "",
+                title: "",
+                altText: "",
+              })
+            }
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add video
+          </Button>
+          {videoFields.length >= MAX_EVENT_VIDEOS && (
+            <span className="text-xs text-ink-soft">
+              Maximum of {MAX_EVENT_VIDEOS} videos reached
+            </span>
+          )}
+        </div>
+
+        {(errors.videos?.message || errors.videos?.root?.message) && (
+          <p className={errorClass}>
+            {errors.videos?.message || errors.videos?.root?.message}
           </p>
         )}
       </div>

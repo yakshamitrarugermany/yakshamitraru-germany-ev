@@ -2,7 +2,7 @@ import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { Button } from "@/components/ui/button";
 import { formatEventCardArtistsSummary } from "@/lib/events-utils";
 import type { PublicEventItem } from "@/lib/public-events";
-import { Calendar, MapPin } from "lucide-react";
+import { Calendar, MapPin, Users } from "lucide-react";
 import Link from "next/link";
 import { BrandCard } from "./BrandCard";
 
@@ -41,49 +41,38 @@ function getUpcomingCardMeta(params: {
 export interface EventCardProps {
   title: string;
   yakshaganaTitle?: string | null;
-  description?: string;
   date: string;
-  city: string;
-  venue?: string;
+  location?: string;
+  organizer?: string;
   image?: string;
   imageAlt?: string | null;
   status?: "upcoming" | "past";
   href?: string;
   slug?: string;
   reservationUrl?: string | null;
-  artists?: ReadonlyArray<{ name: string }>;
 }
 
 export function EventCard({
   title,
   yakshaganaTitle,
-  description,
   date,
-  city,
-  venue,
+  location,
+  organizer,
   image,
   imageAlt,
   status = "upcoming",
   href = "/events",
   slug,
   reservationUrl,
-  artists = [],
 }: EventCardProps) {
-  const {
-    primaryHeading,
-    secondaryHeading,
-    descriptionExcerpt,
-    artistsSummary,
-    artistsLabel,
-    enquiryHref,
-  } = getUpcomingCardMeta({
-    title,
-    yakshaganaTitle,
-    description,
-    slug,
-    status,
-    artists,
-  });
+  const trimmedYakshagana = yakshaganaTitle?.trim() || "";
+  const trimmedTitle = title.trim();
+  const combinedHeading = trimmedYakshagana
+    ? `${trimmedYakshagana} - ${trimmedTitle}`
+    : trimmedTitle;
+  const enquiryHref = slug
+    ? `/contact?event=${encodeURIComponent(slug)}#booking`
+    : "/contact#booking";
 
   return (
     <BrandCard
@@ -95,7 +84,7 @@ export function EventCard({
         <div className="relative aspect-16/10 overflow-hidden">
           <CloudinaryImage
             src={image}
-            alt={imageAlt?.trim() || primaryHeading}
+            alt={imageAlt?.trim() || combinedHeading}
             fill
             sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
             className="object-cover transition-transform duration-700 group-hover/card:scale-105"
@@ -120,39 +109,47 @@ export function EventCard({
         </div>
       )}
       <div className="p-7 flex flex-col gap-5 flex-1">
-        <div>
-          <h3 className="heading-lg text-cream">
+        <div className="min-w-0">
+          <h3 className="font-serif text-[1.85rem] sm:text-[2rem] leading-[1.12] tracking-[-0.02em] text-cream text-pretty break-words">
             <Link
               href={href}
               data-card-link=""
               className="rounded-sm transition-colors group-hover/card:text-saffron focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-10"
             >
-              {primaryHeading}
+              {combinedHeading}
             </Link>
           </h3>
-          {secondaryHeading && (
-            <p className="mt-1.5 font-serif text-sm text-cream/80">
-              {secondaryHeading}
-            </p>
-          )}
-          {descriptionExcerpt && (
-            <p className="mt-3 text-sm text-cream/80 leading-relaxed line-clamp-2">
-              {descriptionExcerpt}
-            </p>
-          )}
         </div>
-        <div className="mt-auto space-y-2 text-sm text-cream/75">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-saffron shrink-0" /> {date}
+        <div className="mt-auto space-y-2.5 text-sm text-cream/80">
+          <div className="flex items-start gap-2.5">
+            <Calendar
+              className="h-4 w-4 text-saffron shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span>{date}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-saffron shrink-0" />{" "}
-            <span>{[venue, city].filter(Boolean).join(" \u00b7 ")}</span>
-          </div>
-          {artistsSummary && (
-            <div className="pt-1 text-xs text-cream/70">
-              <span className="text-saffron/90">{artistsLabel}:</span>{" "}
-              {artistsSummary}
+          {organizer && (
+            <div className="flex items-start gap-2.5">
+              <Users
+                className="h-4 w-4 text-saffron shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">
+                <span className="text-saffron/90 font-medium">Organiser:</span>{" "}
+                {organizer}
+              </span>
+            </div>
+          )}
+          {location && (
+            <div className="flex items-start gap-2.5">
+              <MapPin
+                className="h-4 w-4 text-saffron shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">
+                <span className="text-saffron/90 font-medium">Location:</span>{" "}
+                {location}
+              </span>
             </div>
           )}
         </div>

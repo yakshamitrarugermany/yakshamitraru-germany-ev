@@ -106,6 +106,72 @@ export function sanitizeReservationUrl(raw?: string | null): string | null {
   return isValidHttpUrl(trimmed) ? trimmed : null;
 }
 
+export type EventVideoProvider = "youtube" | "instagram";
+
+export const EVENT_VIDEO_PROVIDER_LABELS: Record<EventVideoProvider, string> = {
+  youtube: "YouTube",
+  instagram: "Instagram",
+};
+
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be",
+  "www.youtu.be",
+]);
+
+const INSTAGRAM_HOSTS = new Set([
+  "instagram.com",
+  "www.instagram.com",
+  "m.instagram.com",
+  "instagr.am",
+  "www.instagr.am",
+]);
+
+export function parseEventVideoUrl(
+  raw?: string | null,
+): { provider: EventVideoProvider; normalizedUrl: string } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return null;
+  }
+  if (parsed.username || parsed.password) {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const hasPath = parsed.pathname.length > 1;
+
+  if (YOUTUBE_HOSTS.has(host)) {
+    const isShortHost = host === "youtu.be" || host === "www.youtu.be";
+    if (isShortHost ? !hasPath : !hasPath && !parsed.searchParams.get("v")) {
+      return null;
+    }
+    return { provider: "youtube", normalizedUrl: parsed.toString() };
+  }
+
+  if (INSTAGRAM_HOSTS.has(host)) {
+    if (!hasPath) {
+      return null;
+    }
+    return { provider: "instagram", normalizedUrl: parsed.toString() };
+  }
+
+  return null;
+}
+
 export function formatEventCardArtistsSummary(
   artists: ReadonlyArray<{ name: string }>,
 ): string {

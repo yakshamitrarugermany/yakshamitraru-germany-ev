@@ -1,5 +1,6 @@
 "use client";
 import { ARTISTS } from "@/data/artists";
+import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
 import {
   AnimatePresence,
   type MotionValue,
@@ -82,7 +83,7 @@ function HeroFeaturedArtists() {
               <div className="relative w-12 h-12 sm:w-18 sm:h-18 md:w-24 md:h-24 lg:w-32 lg:h-32 xl:w-34 xl:h-34 shrink-0 rounded-full overflow-hidden shadow-card transition-all duration-500 lg:group-hover:scale-[1.05] lg:group-hover:shadow-card-hover border border-cream/10 lg:group-hover:border-saffron/40">
                 <Image
                   src={artist.heroImage}
-                  alt={artist.name}
+                  alt={getDefaultArtistImageAlt(artist.name, artist.role)}
                   fill
                   className="object-cover transition-transform duration-700 lg:group-hover:scale-110"
                 />
