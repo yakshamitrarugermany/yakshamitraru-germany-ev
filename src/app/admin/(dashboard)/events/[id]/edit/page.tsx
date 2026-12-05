@@ -54,12 +54,13 @@ export default async function EditAdminEventPage({
         coverImagePublicId: true,
         coverImageAlt: true,
         media: {
-          where: { type: "PHOTO" },
           orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
           select: {
             id: true,
+            type: true,
             cloudinaryUrl: true,
             cloudinaryPublicId: true,
+            embedUrl: true,
             altText: true,
             title: true,
           },
@@ -88,7 +89,9 @@ export default async function EditAdminEventPage({
       (item): item is typeof item & {
         cloudinaryUrl: string;
         cloudinaryPublicId: string;
-      } => Boolean(item.cloudinaryUrl && item.cloudinaryPublicId),
+      } =>
+        item.type === "PHOTO" &&
+        Boolean(item.cloudinaryUrl && item.cloudinaryPublicId),
     )
     .map((item) => ({
       id: item.id,
@@ -96,6 +99,25 @@ export default async function EditAdminEventPage({
       publicId: item.cloudinaryPublicId,
       altText: item.altText ?? "",
       caption: item.title ?? "",
+    }));
+
+  const videos = event.media
+    .filter(
+      (item): item is typeof item & {
+        embedUrl: string;
+        cloudinaryUrl: string;
+        cloudinaryPublicId: string;
+      } =>
+        item.type === "VIDEO" &&
+        Boolean(item.embedUrl && item.cloudinaryUrl && item.cloudinaryPublicId),
+    )
+    .map((item) => ({
+      id: item.id,
+      url: item.embedUrl,
+      thumbnailUrl: item.cloudinaryUrl,
+      thumbnailPublicId: item.cloudinaryPublicId,
+      title: item.title ?? "",
+      altText: item.altText ?? "",
     }));
 
   return (
@@ -144,6 +166,7 @@ export default async function EditAdminEventPage({
             : "",
           coverImageAlt: hasManagedCover ? (event.coverImageAlt ?? "") : "",
           photos,
+          videos,
         }}
       />
     </section>

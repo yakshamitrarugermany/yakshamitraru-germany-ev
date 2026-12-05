@@ -17,7 +17,9 @@ export const CLOUDINARY_ALLOWED_EXTENSIONS = [
 
 export const MAX_IMAGE_FILE_SIZE_MB = 10;
 export const MAX_IMAGE_FILE_SIZE_BYTES = MAX_IMAGE_FILE_SIZE_MB * 1024 * 1024;
-export const MAX_EVENT_PHOTOS = 12;
+export const MAX_EVENT_PHOTOS = 20;
+export const MAX_EVENT_VIDEOS = 12;
+export const MAX_EVENT_VIDEO_URL_LENGTH = 500;
 export const MAX_IMAGE_ALT_LENGTH = 250;
 export const MAX_IMAGE_CAPTION_LENGTH = 200;
 

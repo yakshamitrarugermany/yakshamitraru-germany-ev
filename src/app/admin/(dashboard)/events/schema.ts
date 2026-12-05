@@ -1,6 +1,8 @@
 import {
   isValidCloudinaryPublicId,
   MAX_EVENT_PHOTOS,
+  MAX_EVENT_VIDEO_URL_LENGTH,
+  MAX_EVENT_VIDEOS,
   MAX_IMAGE_ALT_LENGTH,
   MAX_IMAGE_CAPTION_LENGTH,
 } from "@/lib/cloudinary-utils";
@@ -13,6 +15,7 @@ import {
   MAX_EVENT_RESERVATION_URL_LENGTH,
   MAX_EVENT_TIME_TEXT_LENGTH,
   parseCalendarDateToUtcDate,
+  parseEventVideoUrl,
   POST_STATUS_VALUES,
   SLUG_REGEX,
 } from "@/lib/events-utils";
@@ -61,6 +64,45 @@ export const eventPhotoSchema = z.object({
     .max(
       MAX_IMAGE_CAPTION_LENGTH,
       `Caption must be at most ${MAX_IMAGE_CAPTION_LENGTH} characters`,
+    ),
+});
+
+export const eventVideoSchema = z.object({
+  id: z.string().optional(),
+  url: z
+    .string()
+    .trim()
+    .min(1, "Video link is required")
+    .max(
+      MAX_EVENT_VIDEO_URL_LENGTH,
+      `Video link must be at most ${MAX_EVENT_VIDEO_URL_LENGTH} characters`,
+    )
+    .refine(
+      (val) => parseEventVideoUrl(val) !== null,
+      "Please enter a valid YouTube or Instagram video link",
+    ),
+  thumbnailUrl: z.string().trim().min(1, "Thumbnail image is required"),
+  thumbnailPublicId: z
+    .string()
+    .trim()
+    .min(1, "Thumbnail image asset ID is required")
+    .refine(
+      (val) => isValidCloudinaryPublicId(val),
+      "Invalid Cloudinary asset reference",
+    ),
+  title: z
+    .string()
+    .trim()
+    .max(
+      MAX_IMAGE_CAPTION_LENGTH,
+      `Title must be at most ${MAX_IMAGE_CAPTION_LENGTH} characters`,
+    ),
+  altText: z
+    .string()
+    .trim()
+    .max(
+      MAX_IMAGE_ALT_LENGTH,
+      `Alt text must be at most ${MAX_IMAGE_ALT_LENGTH} characters`,
     ),
 });
 
@@ -158,6 +200,12 @@ export const eventFormSchema = z
         MAX_EVENT_PHOTOS,
         `You can add at most ${MAX_EVENT_PHOTOS} event photos`,
       ),
+    videos: z
+      .array(eventVideoSchema)
+      .max(
+        MAX_EVENT_VIDEOS,
+        `You can add at most ${MAX_EVENT_VIDEOS} event videos`,
+      ),
   })
   .superRefine((data, ctx) => {
     const hasCoverUrl = data.coverImageUrl.length > 0;
@@ -197,4 +245,5 @@ export const eventFormSchema = z
   });
 
 export type EventPhotoFormValue = z.infer<typeof eventPhotoSchema>;
+export type EventVideoFormValue = z.infer<typeof eventVideoSchema>;
 export type EventFormValues = z.infer<typeof eventFormSchema>;

@@ -1,6 +1,7 @@
 import { BrandCard } from "@/components/site/BrandCard";
 import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { EventPhotosSection } from "@/components/site/EventPhotosSection";
+import { EventVideosSection } from "@/components/site/EventVideosSection";
 import {
   Section,
   SectionHeader,
@@ -117,6 +118,12 @@ export default async function EventDetailPage({
         {event.photos.length > 0 && (
           <EventPhotosSection
             photos={event.photos}
+            eventTitle={event.yakshaganaTitle || event.title}
+          />
+        )}
+        {event.videos.length > 0 && (
+          <EventVideosSection
+            videos={event.videos}
             eventTitle={event.yakshaganaTitle || event.title}
           />
         )}
@@ -345,7 +352,7 @@ function ArtistsSection({
 }) {
   return (
     <Section tone="cream" id="artists" className="pt-0">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12 md:mb-16">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12">
         <SectionHeader
           eyebrow="On stage"
           title={

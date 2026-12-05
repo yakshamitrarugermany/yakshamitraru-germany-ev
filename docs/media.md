@@ -13,10 +13,14 @@ Event cover images and event photo galleries are hosted on **Cloudinary** using 
   - A real cover image is **required** to save an event with status **Published**.
   - **Draft** and **Archived** events may be saved without a cover image.
   - Existing events that still use the default placeholder (`/images/events/event1.jpg`) or have no cover continue to work on the website, and are flagged with a **No cover image** badge in `/admin/events`. A real cover image is required the next time they are saved as **Published**.
-- **Event photos:** up to **12 photos** per event
+- **Event photos:** up to **20 photos** per event
   - Each photo requires **alt text** describing the image for screen readers.
   - Each photo may include an optional **caption** (stored in `Media.title`).
   - Display order is controlled with the **Up** and **Down** buttons in the event form.
+- **Event videos:** up to **12 videos** per event
+  - Accepts **YouTube** or **Instagram** video links with a required uploaded thumbnail image (up to 10 MB, stored in Cloudinary), plus optional title/caption and thumbnail alt text.
+  - Clicking a video card on the event page opens the YouTube or Instagram link in a new tab.
+  - Removing a video, replacing its thumbnail, or deleting the event deletes the previous Cloudinary thumbnail after the database update succeeds.
 
 ---
 

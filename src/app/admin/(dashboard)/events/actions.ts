@@ -5,12 +5,13 @@ import {
   deleteCloudinaryAssets,
   validateServerCloudinaryAsset,
 } from "@/lib/cloudinary";
-import { MAX_EVENT_PHOTOS } from "@/lib/cloudinary-utils";
+import { MAX_EVENT_PHOTOS, MAX_EVENT_VIDEOS } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import {
   isValidHttpUrl,
   normalizeEventArtists,
   parseCalendarDateToUtcDate,
+  parseEventVideoUrl,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -158,6 +159,41 @@ function validateEventImagesOnServer(
     seenPhotoIds.add(photo.publicId);
   }
 
+  if (data.videos.length > MAX_EVENT_VIDEOS) {
+    return {
+      success: false,
+      error: `You can add at most ${MAX_EVENT_VIDEOS} event videos.`,
+      fieldErrors: {
+        videos: `You can add at most ${MAX_EVENT_VIDEOS} event videos`,
+      },
+    };
+  }
+
+  for (const video of data.videos) {
+    if (!parseEventVideoUrl(video.url)) {
+      return {
+        success: false,
+        error: "One or more event videos have an invalid YouTube or Instagram link.",
+        fieldErrors: {
+          videos: "Every video must use a valid YouTube or Instagram link.",
+        },
+      };
+    }
+    if (
+      !validateServerCloudinaryAsset(video.thumbnailUrl, video.thumbnailPublicId)
+    ) {
+      return {
+        success: false,
+        error:
+          "One or more event video thumbnails have an invalid image URL or asset ID.",
+        fieldErrors: {
+          videos:
+            "Every video thumbnail must be uploaded through Cloudinary in the events folder.",
+        },
+      };
+    }
+  }
+
   return null;
 }
 
@@ -279,6 +315,27 @@ export async function createEventAction(
         });
       }
 
+      if (data.videos.length > 0) {
+        await tx.media.createMany({
+          data: data.videos.map((video, index) => {
+            const parsedVideo = parseEventVideoUrl(video.url)!;
+            return {
+              type: "VIDEO",
+              eventId: event.id,
+              embedUrl: parsedVideo.normalizedUrl,
+              embedProvider:
+                parsedVideo.provider === "youtube" ? "YOUTUBE" : null,
+              cloudinaryUrl: video.thumbnailUrl,
+              cloudinaryPublicId: video.thumbnailPublicId,
+              title: video.title || null,
+              altText: video.altText || null,
+              sortOrder: index + 1,
+              uploadedById: session.user.id,
+            };
+          }),
+        });
+      }
+
       return event;
     });
 
@@ -328,9 +385,9 @@ export async function updateEventAction(
         slug: true,
         coverImagePublicId: true,
         media: {
-          where: { type: "PHOTO" },
           select: {
             id: true,
+            type: true,
             cloudinaryPublicId: true,
           },
         },
@@ -390,20 +447,39 @@ export async function updateEventAction(
   const artists = normalizeEventArtists(data.artists);
   const hasCover = Boolean(data.coverImageUrl && data.coverImagePublicId);
 
-  const existingMediaByPublicId = new Map<string, string>();
-  for (const row of existing.media) {
+  const existingPhotoRows = existing.media.filter(
+    (row) => row.type === "PHOTO",
+  );
+  const existingVideoRows = existing.media.filter(
+    (row) => row.type === "VIDEO",
+  );
+
+  const existingPhotoByPublicId = new Map<string, string>();
+  for (const row of existingPhotoRows) {
     if (row.cloudinaryPublicId) {
-      existingMediaByPublicId.set(row.cloudinaryPublicId, row.id);
+      existingPhotoByPublicId.set(row.cloudinaryPublicId, row.id);
     }
   }
 
   const incomingPhotoPublicIds = new Set(data.photos.map((p) => p.publicId));
-  const removedMediaRows = existing.media.filter(
-    (row) =>
-      !row.cloudinaryPublicId ||
-      !incomingPhotoPublicIds.has(row.cloudinaryPublicId),
+  const removedPhotoIds = existingPhotoRows
+    .filter(
+      (row) =>
+        !row.cloudinaryPublicId ||
+        !incomingPhotoPublicIds.has(row.cloudinaryPublicId),
+    )
+    .map((row) => row.id);
+
+  const existingVideoIdSet = new Set(existingVideoRows.map((row) => row.id));
+  const incomingVideoIds = new Set(
+    data.videos
+      .map((video) => video.id)
+      .filter((id): id is string => Boolean(id && existingVideoIdSet.has(id))),
   );
-  const removedMediaIds = removedMediaRows.map((row) => row.id);
+  const removedVideoIds = existingVideoRows
+    .filter((row) => !incomingVideoIds.has(row.id))
+    .map((row) => row.id);
+  const removedMediaIds = [...removedPhotoIds, ...removedVideoIds];
 
   try {
     let finalSlug = data.slug;
@@ -474,7 +550,7 @@ export async function updateEventAction(
 
       for (let index = 0; index < data.photos.length; index += 1) {
         const photo = data.photos[index];
-        const existingMediaId = existingMediaByPublicId.get(photo.publicId);
+        const existingMediaId = existingPhotoByPublicId.get(photo.publicId);
 
         if (existingMediaId) {
           await tx.media.update({
@@ -502,10 +578,52 @@ export async function updateEventAction(
         }
       }
 
+      for (let index = 0; index < data.videos.length; index += 1) {
+        const video = data.videos[index];
+        const parsedVideo = parseEventVideoUrl(video.url)!;
+        const existingVideoId =
+          video.id && existingVideoIdSet.has(video.id) ? video.id : null;
+
+        if (existingVideoId) {
+          await tx.media.update({
+            where: { id: existingVideoId },
+            data: {
+              embedUrl: parsedVideo.normalizedUrl,
+              embedProvider:
+                parsedVideo.provider === "youtube" ? "YOUTUBE" : null,
+              cloudinaryUrl: video.thumbnailUrl,
+              cloudinaryPublicId: video.thumbnailPublicId,
+              title: video.title || null,
+              altText: video.altText || null,
+              sortOrder: index + 1,
+            },
+          });
+        } else {
+          await tx.media.create({
+            data: {
+              type: "VIDEO",
+              eventId,
+              embedUrl: parsedVideo.normalizedUrl,
+              embedProvider:
+                parsedVideo.provider === "youtube" ? "YOUTUBE" : null,
+              cloudinaryUrl: video.thumbnailUrl,
+              cloudinaryPublicId: video.thumbnailPublicId,
+              title: video.title || null,
+              altText: video.altText || null,
+              sortOrder: index + 1,
+              uploadedById: session.user.id,
+            },
+          });
+        }
+      }
+
       return event;
     });
 
     const retainedPublicIds = new Set<string>(incomingPhotoPublicIds);
+    for (const video of data.videos) {
+      retainedPublicIds.add(video.thumbnailPublicId);
+    }
     if (hasCover) {
       retainedPublicIds.add(data.coverImagePublicId);
     }
@@ -517,7 +635,7 @@ export async function updateEventAction(
     ) {
       publicIdsToDelete.push(existing.coverImagePublicId);
     }
-    for (const row of removedMediaRows) {
+    for (const row of existing.media) {
       if (
         row.cloudinaryPublicId &&
         !retainedPublicIds.has(row.cloudinaryPublicId)

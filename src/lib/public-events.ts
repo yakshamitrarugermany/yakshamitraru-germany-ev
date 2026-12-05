@@ -2,20 +2,23 @@ import type {
   Event as PrismaEvent,
   Prisma,
 } from "@/generated/prisma/client";
-import type { EventType } from "@/generated/prisma/enums";
+import type { EventType, MediaType } from "@/generated/prisma/enums";
 import { DEFAULT_EVENT_COVER_IMAGE } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
   EVENT_TYPE_VALUES,
+  EVENT_VIDEO_PROVIDER_LABELS,
   formatCalendarDateIso,
   formatCalendarDatePublic,
   formatCalendarDateWithWeekday,
   formatCalendarWeekday,
   getBerlinTodayCalendarDate,
   getUpcomingCountdownLabel,
+  parseEventVideoUrl,
   sanitizeReservationUrl,
   type EventArtistItem,
+  type EventVideoProvider,
 } from "@/lib/events-utils";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
@@ -30,6 +33,16 @@ export interface PublicEventPhoto {
   url: string;
   alt: string;
   caption: string | null;
+}
+
+export interface PublicEventVideo {
+  id: string;
+  url: string;
+  provider: EventVideoProvider;
+  providerLabel: string;
+  thumbnailUrl: string;
+  alt: string;
+  title: string | null;
 }
 
 export interface PublicEventItem {
@@ -62,6 +75,7 @@ export interface PublicEventItem {
   organisedBy?: string | null;
   artists: EventArtistItem[];
   photos: PublicEventPhoto[];
+  videos: PublicEventVideo[];
 }
 
 export interface PublishedEventSitemapEntry {
@@ -140,7 +154,9 @@ type SelectedPublicEventRow = Pick<
   artists: Array<{ name: string; role: string | null }>;
   media?: Array<{
     id: string;
+    type: MediaType;
     cloudinaryUrl: string | null;
+    embedUrl: string | null;
     altText: string | null;
     title: string | null;
   }>;
@@ -175,7 +191,7 @@ export function mapDbEventToEventItem(
   const photos: PublicEventPhoto[] = (row.media ?? [])
     .filter(
       (item): item is typeof item & { cloudinaryUrl: string } =>
-        Boolean(item.cloudinaryUrl?.trim()),
+        item.type === "PHOTO" && Boolean(item.cloudinaryUrl?.trim()),
     )
     .map((item) => ({
       id: item.id,
@@ -183,6 +199,29 @@ export function mapDbEventToEventItem(
       alt: item.altText?.trim() || item.title?.trim() || row.title,
       caption: item.title?.trim() || null,
     }));
+
+  const videos: PublicEventVideo[] = [];
+  for (const item of row.media ?? []) {
+    if (item.type !== "VIDEO") continue;
+    const thumbnailUrl = item.cloudinaryUrl?.trim() ?? "";
+    const parsedVideo = parseEventVideoUrl(item.embedUrl);
+    if (!thumbnailUrl || !parsedVideo) continue;
+
+    const title = item.title?.trim() || null;
+    const providerLabel = EVENT_VIDEO_PROVIDER_LABELS[parsedVideo.provider];
+    videos.push({
+      id: item.id,
+      url: parsedVideo.normalizedUrl,
+      provider: parsedVideo.provider,
+      providerLabel,
+      thumbnailUrl,
+      alt:
+        item.altText?.trim() ||
+        title ||
+        `Watch ${providerLabel} video from ${row.title}`,
+      title,
+    });
+  }
 
   return {
     slug: row.slug,
@@ -217,6 +256,7 @@ export function mapDbEventToEventItem(
     coverImageAlt,
     status: isUpcoming ? "upcoming" : "past",
     photos,
+    videos,
   };
 }
 
@@ -249,13 +289,14 @@ const PUBLIC_EVENT_DETAIL_SELECT = {
   ...PUBLIC_EVENT_SELECT,
   media: {
     where: {
-      type: "PHOTO",
       cloudinaryUrl: { not: null },
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     select: {
       id: true,
+      type: true,
       cloudinaryUrl: true,
+      embedUrl: true,
       altText: true,
       title: true,
     },
