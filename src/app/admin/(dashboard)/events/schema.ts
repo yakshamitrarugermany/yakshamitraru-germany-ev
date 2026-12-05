@@ -53,7 +53,6 @@ export const eventPhotoSchema = z.object({
   altText: z
     .string()
     .trim()
-    .min(1, "Alt text is required for every photo")
     .max(
       MAX_IMAGE_ALT_LENGTH,
       `Alt text must be at most ${MAX_IMAGE_ALT_LENGTH} characters`,
@@ -224,13 +223,6 @@ export const eventFormSchema = z
           code: "custom",
           path: ["coverImageUrl"],
           message: "Cover image must be uploaded via Cloudinary.",
-        });
-      }
-      if (!data.coverImageAlt) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["coverImageAlt"],
-          message: "Alt text is required when a cover image is set",
         });
       }
     }

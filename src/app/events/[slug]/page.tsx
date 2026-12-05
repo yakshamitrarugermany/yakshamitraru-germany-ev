@@ -8,6 +8,8 @@ import {
   SectionSeparator,
 } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
+import { ARTISTS } from "@/data/artists";
+import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
 import {
   buildEventJsonLd,
   getEventCanonicalUrl,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/public-events";
 import { ArrowLeft, ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -110,23 +113,25 @@ export default async function EventDetailPage({
       />
       <main>
         <EventHero event={event} />
-        <DateVenue event={event} />
-        <AboutEventSection description={event.description} />
-        {event.artists.length > 0 && (
-          <ArtistsSection artists={event.artists} status={event.status} />
-        )}
-        {event.photos.length > 0 && (
-          <EventPhotosSection
-            photos={event.photos}
-            eventTitle={event.yakshaganaTitle || event.title}
-          />
-        )}
-        {event.videos.length > 0 && (
-          <EventVideosSection
-            videos={event.videos}
-            eventTitle={event.yakshaganaTitle || event.title}
-          />
-        )}
+        <div className="bg-background text-foreground py-10 sm:py-12 md:py-16 space-y-10 sm:space-y-12 md:space-y-16">
+          <DateVenue event={event} />
+          <AboutEventSection description={event.description} />
+          {event.artists.length > 0 && (
+            <ArtistsSection artists={event.artists} status={event.status} />
+          )}
+          {event.photos.length > 0 && (
+            <EventPhotosSection
+              photos={event.photos}
+              eventTitle={event.yakshaganaTitle || event.title}
+            />
+          )}
+          {event.videos.length > 0 && (
+            <EventVideosSection
+              videos={event.videos}
+              eventTitle={event.yakshaganaTitle || event.title}
+            />
+          )}
+        </div>
         <ClosingStrip event={event} />
         <SectionSeparator />
       </main>
@@ -255,7 +260,7 @@ function EventHero({ event }: { event: PublicEventItem }) {
 
 function DateVenue({ event }: { event: PublicEventItem }) {
   return (
-    <Section tone="cream">
+    <section className="container-page">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
         <BrandCard variant="outline" className="p-8 md:p-10">
           <div className="flex items-start gap-4">
@@ -305,7 +310,7 @@ function DateVenue({ event }: { event: PublicEventItem }) {
           </div>
         </BrandCard>
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -321,7 +326,7 @@ function AboutEventSection({ description }: { description: string }) {
   if (paragraphs.length === 0) return null;
 
   return (
-    <Section tone="cream" id="about-event" className="pt-0">
+    <section id="about-event" className="container-page">
       <div className="max-w-3xl">
         <SectionHeader
           eyebrow="Overview"
@@ -331,7 +336,7 @@ function AboutEventSection({ description }: { description: string }) {
             </>
           }
         />
-        <div className="mt-8 space-y-5 text-base md:text-lg text-ink-soft leading-relaxed">
+        <div className="mt-6 md:mt-8 space-y-4 text-base md:text-lg text-ink-soft leading-relaxed">
           {paragraphs.map((paragraph, index) => (
             <p key={index} className="whitespace-pre-line">
               {paragraph}
@@ -339,8 +344,22 @@ function AboutEventSection({ description }: { description: string }) {
           ))}
         </div>
       </div>
-    </Section>
+    </section>
   );
+}
+
+const ARTIST_PORTRAIT_BY_NAME = new Map(
+  ARTISTS.map((artist) => [
+    artist.name.trim().toLowerCase(),
+    artist.heroImage,
+  ]),
+);
+
+function getArtistInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
 }
 
 function ArtistsSection({
@@ -351,8 +370,8 @@ function ArtistsSection({
   status: "upcoming" | "past";
 }) {
   return (
-    <Section tone="cream" id="artists" className="pt-0">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12">
+    <section id="artists" className="container-page">
+      <div className="mb-6 md:mb-8">
         <SectionHeader
           eyebrow="On stage"
           title={
@@ -369,27 +388,53 @@ function ArtistsSection({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-        {artists.map((artist, index) => (
-          <BrandCard
-            key={`${artist.name}-${artist.role ?? ""}-${index}`}
-            variant="outline"
-            className="p-6 md:p-7 flex items-center gap-4"
-          >
-            <div className="min-w-0">
-              <div className="font-serif text-lg text-forest-deep">
-                {artist.name}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+        {artists.map((artist, index) => {
+          const portrait = ARTIST_PORTRAIT_BY_NAME.get(
+            artist.name.trim().toLowerCase(),
+          );
+          const initials = getArtistInitials(artist.name);
+
+          return (
+            <BrandCard
+              key={`${artist.name}-${artist.role ?? ""}-${index}`}
+              variant="outline"
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+            >
+              <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-xl border border-forest-deep/10 bg-secondary">
+                {portrait ? (
+                  <Image
+                    src={portrait}
+                    alt={getDefaultArtistImageAlt(artist.name, artist.role)}
+                    fill
+                    sizes="96px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="grid h-full w-full place-items-center bg-secondary font-serif text-2xl sm:text-3xl font-medium tracking-wide text-forest-deep"
+                  >
+                    {initials}
+                  </div>
+                )}
               </div>
-              {artist.role && (
-                <div className="mt-0.5 text-sm text-forest-deep/65">
-                  {artist.role}
+
+              <div className="min-w-0 flex-1">
+                <div className="font-serif text-xl sm:text-2xl leading-snug text-forest-deep break-words">
+                  {artist.name}
                 </div>
-              )}
-            </div>
-          </BrandCard>
-        ))}
+                {artist.role && (
+                  <div className="mt-1 text-sm text-ink-soft leading-relaxed break-words">
+                    {artist.role}
+                  </div>
+                )}
+              </div>
+            </BrandCard>
+          );
+        })}
       </div>
-    </Section>
+    </section>
   );
 }
 
@@ -397,7 +442,7 @@ function ClosingStrip({ event }: { event: PublicEventItem }) {
   const isUpcoming = event.status === "upcoming";
 
   return (
-    <Section tone="forest" size="sm">
+    <Section tone="forest" size="sm" className="py-10 sm:py-12 md:py-14">
       <div className="space-y-8 md:space-y-10">
         {isUpcoming && (
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">

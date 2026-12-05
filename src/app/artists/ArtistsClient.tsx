@@ -4,6 +4,7 @@ import { PageHero } from "@/components/site/PageHero";
 import { Section, SectionHeader } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
 import { ARTISTS } from "@/data/artists";
+import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -48,7 +49,7 @@ export default function ArtistsClient() {
               <div className="relative aspect-4/5 overflow-hidden rounded-3xl bg-forest-deep media-zoom">
                 <Image
                   src={spotlight.image}
-                  alt={spotlight.name}
+                  alt={getDefaultArtistImageAlt(spotlight.name, spotlight.role)}
                   fill
                   className="object-cover"
                 />

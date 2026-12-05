@@ -133,9 +133,9 @@ export function AdminShell({ user, children }: AdminShellProps) {
   return (
     <div className="min-h-dvh flex bg-background text-foreground [&_input::placeholder]:text-muted-foreground/70 [&_textarea::placeholder]:text-muted-foreground/70 [&_input[type=date]:invalid]:text-muted-foreground/70 [&_[data-slot=select-trigger][data-placeholder]]:text-muted-foreground/70">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col bg-forest-deep text-cream border-r border-cream/10">
-        {sidebarBrand}
-        {renderNavLinks()}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col bg-forest-deep text-cream border-r border-cream/10">
+        <div className="shrink-0">{sidebarBrand}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{renderNavLinks()}</div>
       </aside>
 
       {/* Mobile slide-over sheet */}
@@ -152,7 +152,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="fixed inset-y-0 left-0 z-10 flex w-72 max-w-[85vw] flex-col bg-forest-deep text-cream shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-cream/10 px-5">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-cream/10 px-5">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-forest">
                   <Image
@@ -182,7 +182,9 @@ export function AdminShell({ user, children }: AdminShellProps) {
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            {renderNavLinks(() => setMobileMenuOpen(false))}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {renderNavLinks(() => setMobileMenuOpen(false))}
+            </div>
           </aside>
         </div>
       )}

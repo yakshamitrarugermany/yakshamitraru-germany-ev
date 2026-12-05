@@ -3,7 +3,11 @@ import type {
   Prisma,
 } from "@/generated/prisma/client";
 import type { EventType, MediaType } from "@/generated/prisma/enums";
-import { DEFAULT_EVENT_COVER_IMAGE } from "@/lib/cloudinary-utils";
+import {
+  DEFAULT_EVENT_COVER_IMAGE,
+  getDefaultEventCoverAlt,
+  getDefaultEventPhotoAlt,
+} from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import {
   EVENT_TYPE_LABELS,
@@ -171,7 +175,8 @@ export function mapDbEventToEventItem(
   const cityRaw = row.city?.trim() || null;
   const countryRaw = row.country?.trim() || null;
   const coverImageUrl = row.coverImageUrl?.trim() || null;
-  const coverImageAlt = row.coverImageAlt?.trim() || null;
+  const coverImageAlt =
+    row.coverImageAlt?.trim() || getDefaultEventCoverAlt(row.title);
 
   const locationParts = [venueName, address, cityRaw, countryRaw].filter(
     Boolean,
@@ -193,10 +198,12 @@ export function mapDbEventToEventItem(
       (item): item is typeof item & { cloudinaryUrl: string } =>
         item.type === "PHOTO" && Boolean(item.cloudinaryUrl?.trim()),
     )
-    .map((item) => ({
+    .map((item, index) => ({
       id: item.id,
       url: item.cloudinaryUrl.trim(),
-      alt: item.altText?.trim() || item.title?.trim() || row.title,
+      alt:
+        item.altText?.trim() ||
+        getDefaultEventPhotoAlt(row.title, index, item.title),
       caption: item.title?.trim() || null,
     }));
 

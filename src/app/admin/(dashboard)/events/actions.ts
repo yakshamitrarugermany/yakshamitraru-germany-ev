@@ -113,16 +113,6 @@ function validateEventImagesOnServer(
         },
       };
     }
-
-    if (!data.coverImageAlt.trim()) {
-      return {
-        success: false,
-        error: "Please check the highlighted fields and try again.",
-        fieldErrors: {
-          coverImageAlt: "Alt text is required when a cover image is set",
-        },
-      };
-    }
   }
 
   if (data.photos.length > MAX_EVENT_PHOTOS) {
@@ -283,7 +273,7 @@ export async function createEventAction(
           status: data.status,
           coverImageUrl: hasCover ? data.coverImageUrl : null,
           coverImagePublicId: hasCover ? data.coverImagePublicId : null,
-          coverImageAlt: hasCover ? data.coverImageAlt : null,
+          coverImageAlt: hasCover ? data.coverImageAlt || null : null,
           createdById: session.user.id,
         },
         select: { id: true, slug: true },
@@ -307,7 +297,7 @@ export async function createEventAction(
             eventId: event.id,
             cloudinaryUrl: photo.url,
             cloudinaryPublicId: photo.publicId,
-            altText: photo.altText,
+            altText: photo.altText || null,
             title: photo.caption || null,
             sortOrder: index + 1,
             uploadedById: session.user.id,
@@ -522,7 +512,7 @@ export async function updateEventAction(
           status: data.status,
           coverImageUrl: hasCover ? data.coverImageUrl : null,
           coverImagePublicId: hasCover ? data.coverImagePublicId : null,
-          coverImageAlt: hasCover ? data.coverImageAlt : null,
+          coverImageAlt: hasCover ? data.coverImageAlt || null : null,
         },
         select: { id: true, slug: true },
       });
@@ -557,7 +547,7 @@ export async function updateEventAction(
             where: { id: existingMediaId },
             data: {
               cloudinaryUrl: photo.url,
-              altText: photo.altText,
+              altText: photo.altText || null,
               title: photo.caption || null,
               sortOrder: index + 1,
             },
@@ -569,7 +559,7 @@ export async function updateEventAction(
               eventId,
               cloudinaryUrl: photo.url,
               cloudinaryPublicId: photo.publicId,
-              altText: photo.altText,
+              altText: photo.altText || null,
               title: photo.caption || null,
               sortOrder: index + 1,
               uploadedById: session.user.id,

@@ -115,3 +115,31 @@ export interface UploadedCloudinaryImage {
   width: number;
   height: number;
 }
+
+export function getDefaultEventCoverAlt(eventTitle: string): string {
+  const title = eventTitle.trim();
+  return title ? `Cover image for ${title}` : "Event cover image";
+}
+
+export function getDefaultEventPhotoAlt(
+  eventTitle: string,
+  index: number,
+  caption?: string | null,
+): string {
+  const trimmedCaption = caption?.trim();
+  if (trimmedCaption) return trimmedCaption;
+  const title = eventTitle.trim();
+  return title ? `Photo ${index + 1} from ${title}` : `Event photo ${index + 1}`;
+}
+
+export function getDefaultArtistImageAlt(
+  name: string,
+  role?: string | null,
+): string {
+  const trimmedName = name.trim();
+  const trimmedRole = role?.trim();
+  if (trimmedName && trimmedRole) {
+    return `${trimmedName}, ${trimmedRole}`;
+  }
+  return trimmedName || "Yakshagana artist";
+}

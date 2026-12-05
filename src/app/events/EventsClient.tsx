@@ -158,7 +158,28 @@ export default function EventsClient({
                     Yaksha <em className="italic font-light">Sankranthi</em>.
                   </>
                 }
-                lede="Yaksha Sankranthi, introduced in Frankfurt in 2023, celebrates the spirit of Yakshagana on European stages, bringing traditional performances to diverse audiences while recognising and honouring artists who preserve and promote Indian art forms across Europe through the Yaksha Mitra Award."
+                lede={
+                  <p className="lg:text-lg text-justify leading-relaxed">
+                    The concept of Yaksha Sankranthi is a brainchild of Apurva
+                    Beleyur which was introduced in German Theater in Frankfurt,
+                    Germany in 2024. <br />
+                    <br />
+                    Under the Yakshamitraru Germany banner, the team celebrates
+                    the spirit of Yakshagana every January with the event
+                    “Yaksha Sankranthi”, bringing traditional performances,
+                    providing unique opportunity and stage to the Yakshamitraru
+                    to unveil their own artistic capabilities in full length.
+                    <br />
+                    <br />
+                    Yakshamitraru Germany also identifies, promotes and honours
+                    artists and those who promote Indian art forms across Europe
+                    through Yaksha Mitra Award.
+                    <br />
+                    <br /> Yaksha Sankranthi events have become so popular among
+                    various communities, that each Yaksha Sankranthi event is
+                    being sold out even before the event date.
+                  </p>
+                }
                 align="center"
                 className="w-full text-cream [&_.eyebrow]:justify-center [&_.eyebrow]:text-saffron [&_.hairline]:bg-saffron [&_.lede]:max-w-none [&_.lede]:text-left [&_.lede]:text-cream/80"
               />
@@ -212,15 +233,13 @@ export default function EventsClient({
                         slug={e.slug}
                         title={e.title}
                         yakshaganaTitle={e.yakshaganaTitle}
-                        description={e.description}
                         date={e.dateWithWeekday}
-                        city={e.location}
-                        venue={e.organizer || undefined}
+                        location={e.location || undefined}
+                        organizer={e.organisedBy || e.organizer || undefined}
                         image={e.image}
                         imageAlt={e.coverImageAlt}
                         status={e.status}
                         reservationUrl={e.reservationUrl}
-                        artists={e.artists}
                       />
                     ))}
                   </div>

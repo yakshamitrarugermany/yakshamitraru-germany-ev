@@ -948,13 +948,13 @@ export function AdminEventForm({
 
             <div>
               <label htmlFor="event-cover-alt" className={labelClass}>
-                Cover image alt text <span className="text-crimson">*</span>
+                Cover image alt text (optional)
               </label>
               <input
                 id="event-cover-alt"
                 type="text"
                 maxLength={MAX_IMAGE_ALT_LENGTH}
-                placeholder="Describe what is shown in the cover image"
+                placeholder="Optional — defaults to the event name"
                 aria-invalid={errors.coverImageAlt ? true : undefined}
                 aria-describedby={
                   errors.coverImageAlt
@@ -965,9 +965,8 @@ export function AdminEventForm({
                 {...register("coverImageAlt")}
               />
               <p id="event-cover-alt-hint" className={helperClass}>
-                Required for accessibility when a cover image is set (e.g.
-                &ldquo;Yakshagana performer in traditional crown on stage in
-                Bonn&rdquo;).
+                Optional for accessibility. Leave blank to generate a default
+                from the event name.
               </p>
               {errors.coverImageAlt && (
                 <p id="event-cover-alt-error" className={errorClass}>
@@ -995,9 +994,9 @@ export function AdminEventForm({
             </span>
           </div>
           <p className="text-xs text-ink-soft mt-1">
-            Add up to {MAX_EVENT_PHOTOS} photos for the event page gallery. Alt
-            text is required for each photo; captions are optional. Order is the
-            display order.
+            Add up to {MAX_EVENT_PHOTOS} photos for the event page gallery.
+            Captions and alt text are optional (when left blank, alt text
+            defaults to the caption or event name). Order is the display order.
           </p>
         </div>
 
@@ -1102,13 +1101,13 @@ export function AdminEventForm({
                         htmlFor={`event-photo-alt-${index}`}
                         className={labelClass}
                       >
-                        Alt text <span className="text-crimson">*</span>
+                        Alt text (optional)
                       </label>
                       <input
                         id={`event-photo-alt-${index}`}
                         type="text"
                         maxLength={MAX_IMAGE_ALT_LENGTH}
-                        placeholder="Describe this photo for screen readers"
+                        placeholder="Optional — defaults to caption or event name"
                         aria-invalid={altError ? true : undefined}
                         className={inputClass}
                         {...register(`photos.${index}.altText`)}
