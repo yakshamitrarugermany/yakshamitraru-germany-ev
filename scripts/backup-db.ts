@@ -31,11 +31,31 @@ const EVENT_COLUMNS = [
   "updatedAt",
 ] as const;
 
+const ARTIST_COLUMNS = [
+  "id",
+  "name",
+  "slug",
+  "photoUrl",
+  "photoPublicId",
+  "photoAlt",
+  "mainRole",
+  "shortDescription",
+  "bio",
+  "featured",
+  "sortOrder",
+  "createdAt",
+  "updatedAt",
+] as const;
+
 const EVENT_ARTIST_COLUMNS = [
   "id",
   "eventId",
+  "artistId",
   "name",
   "role",
+  "rolePhotoUrl",
+  "rolePhotoPublicId",
+  "rolePhotoAlt",
   "sortOrder",
 ] as const;
 
@@ -355,14 +375,55 @@ async function main() {
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
   });
 
+  let artists: Array<Record<string, unknown>> | null = null;
+  if (
+    "artist" in prisma &&
+    typeof prisma.artist?.findMany === "function" &&
+    (await tableExistsInDatabase("Artist"))
+  ) {
+    artists = await prisma.artist.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+  }
+
   let eventArtists: Array<Record<string, unknown>> | null = null;
+  let eventArtistColumns: readonly string[] = EVENT_ARTIST_COLUMNS;
   if (
     "eventArtist" in prisma &&
     typeof prisma.eventArtist?.findMany === "function" &&
     (await tableExistsInDatabase("EventArtist"))
   ) {
+    const hasArtistLinkColumns = await columnExistsInDatabase(
+      "EventArtist",
+      "artistId",
+    );
+    eventArtistColumns = hasArtistLinkColumns
+      ? EVENT_ARTIST_COLUMNS
+      : EVENT_ARTIST_COLUMNS.filter(
+          (col) =>
+            col !== "artistId" &&
+            col !== "rolePhotoUrl" &&
+            col !== "rolePhotoPublicId" &&
+            col !== "rolePhotoAlt",
+        );
+
     eventArtists = await prisma.eventArtist.findMany({
       orderBy: [{ eventId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        eventId: true,
+        ...(hasArtistLinkColumns
+          ? {
+              artistId: true,
+              rolePhotoUrl: true,
+              rolePhotoPublicId: true,
+              rolePhotoAlt: true,
+            }
+          : {}),
+        name: true,
+        role: true,
+        sortOrder: true,
+      },
     });
   }
 
@@ -412,8 +473,13 @@ async function main() {
   writeTableFiles(backupDir, "Event", events, EVENT_COLUMNS);
   summaries.push({ table: "Event", count: events.length });
 
+  if (artists !== null) {
+    writeTableFiles(backupDir, "Artist", artists, ARTIST_COLUMNS);
+    summaries.push({ table: "Artist", count: artists.length });
+  }
+
   if (eventArtists !== null) {
-    writeTableFiles(backupDir, "EventArtist", eventArtists, EVENT_ARTIST_COLUMNS);
+    writeTableFiles(backupDir, "EventArtist", eventArtists, eventArtistColumns);
     summaries.push({ table: "EventArtist", count: eventArtists.length });
   }
 

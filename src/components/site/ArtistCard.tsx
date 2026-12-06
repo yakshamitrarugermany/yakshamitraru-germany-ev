@@ -1,35 +1,78 @@
-import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
-import Image from "next/image";
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
+import { getArtistInitials } from "@/lib/artists-utils";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { BrandCard } from "./BrandCard";
 
 export interface ArtistCardProps {
   name: string;
-  role: string;
-  image?: string;
-  imageAlt?: string;
-  location?: string;
+  role?: string | null;
+  image?: string | null;
+  imageAlt?: string | null;
+  href?: string;
 }
 
-export function ArtistCard({ name, role, image, imageAlt }: ArtistCardProps) {
-  const resolvedAlt =
-    imageAlt?.trim() || getDefaultArtistImageAlt(name, role);
+export function ArtistCard({
+  name,
+  image,
+  imageAlt,
+  href,
+}: ArtistCardProps) {
+  const resolvedAlt = imageAlt?.trim() || name;
+  const initials = getArtistInitials(name);
 
-  return (
-    <BrandCard variant="forest" interactive className="group flex flex-col items-center text-center p-5 sm:p-6 h-full">
-      <div className="relative h-32 w-32 sm:h-40 sm:w-40 rounded-full overflow-hidden mb-4 ring-1 ring-cream/20 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.5)] transition-transform duration-500 group-hover:scale-105 group-hover:ring-saffron/40 group-hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.7)]">
+  const cardContent = (
+    <BrandCard
+      variant="forest"
+      interactive={Boolean(href)}
+      className="flex h-full flex-col overflow-hidden"
+    >
+      <div className="relative aspect-4/5 w-full overflow-hidden bg-forest-deep">
         {image ? (
-          <Image src={image} alt={resolvedAlt} fill className="object-cover" />
+          <CloudinaryImage
+            src={image}
+            alt={resolvedAlt}
+            fill
+            sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
+            className="object-cover object-top transition-transform duration-500 motion-reduce:transition-none group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
+          />
         ) : (
-          <div className="h-full w-full grid place-items-center bg-cream/10 font-serif text-3xl text-cream/40">
-            {name.charAt(0)}
+          <div
+            aria-hidden="true"
+            className="grid h-full w-full place-items-center bg-forest-deep font-serif text-5xl sm:text-6xl font-medium tracking-wide text-cream/85"
+          >
+            {initials}
           </div>
         )}
-        <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_4px_12px_rgba(0,0,0,0.4)]" />
+
+        {href && (
+          <div className="pointer-events-none absolute inset-0 flex items-end bg-linear-to-t from-forest-deep/90 via-forest-deep/30 to-transparent p-4 opacity-0 transition-opacity duration-300 motion-reduce:transition-none group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-saffron/45 bg-forest-deep/85 px-3.5 py-1.5 text-xs font-medium tracking-wide text-saffron shadow-md backdrop-blur-sm">
+              <span>Know more about this artist</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </span>
+          </div>
+        )}
       </div>
-      <div className="mt-auto w-full">
-        <h3 className="heading-lg text-cream group-hover:text-saffron transition-colors duration-300 leading-tight mb-2 truncate px-1" title={name}>{name}</h3>
-        <p className="text-sm sm:text-[15px] text-cream/70 italic truncate px-1">{role}</p>
+
+      <div className="flex flex-1 items-center justify-center px-4 py-4 sm:px-5 sm:py-5 text-center">
+        <h3 className="font-serif text-xl sm:text-2xl leading-snug text-cream transition-colors duration-300 motion-reduce:transition-none group-hover:text-saffron group-focus-visible:text-saffron break-words">
+          {name}
+        </h3>
       </div>
     </BrandCard>
+  );
+
+  if (!href) {
+    return cardContent;
+  }
+
+  return (
+    <Link
+      href={href}
+      className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+    >
+      {cardContent}
+    </Link>
   );
 }

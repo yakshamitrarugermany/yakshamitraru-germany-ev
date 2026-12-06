@@ -1,6 +1,26 @@
 export const CLOUDINARY_EVENTS_FOLDER = "yakshamitraru/events";
 export const CLOUDINARY_EVENTS_PREFIX = `${CLOUDINARY_EVENTS_FOLDER}/`;
+export const CLOUDINARY_ARTISTS_FOLDER = "yakshamitraru/artists";
+export const CLOUDINARY_ARTISTS_PREFIX = `${CLOUDINARY_ARTISTS_FOLDER}/`;
 export const CLOUDINARY_ALLOWED_FORMATS = "jpg,jpeg,png,webp";
+
+export type CloudinaryUploadScope = "events" | "artists";
+
+export function getCloudinaryFolderForScope(
+  scope: CloudinaryUploadScope = "events",
+): typeof CLOUDINARY_EVENTS_FOLDER | typeof CLOUDINARY_ARTISTS_FOLDER {
+  return scope === "artists"
+    ? CLOUDINARY_ARTISTS_FOLDER
+    : CLOUDINARY_EVENTS_FOLDER;
+}
+
+export function getCloudinaryPrefixForScope(
+  scope: CloudinaryUploadScope = "events",
+): string {
+  return scope === "artists"
+    ? CLOUDINARY_ARTISTS_PREFIX
+    : CLOUDINARY_EVENTS_PREFIX;
+}
 
 export const CLOUDINARY_ALLOWED_MIME_TYPES = [
   "image/jpeg",
@@ -89,7 +109,10 @@ export function isValidCloudinaryImageUrl(
 
   if (publicId) {
     const trimmedPublicId = publicId.trim();
-    if (!isValidCloudinaryPublicId(trimmedPublicId)) {
+    if (
+      !isValidCloudinaryPublicId(trimmedPublicId, CLOUDINARY_EVENTS_PREFIX) &&
+      !isValidCloudinaryPublicId(trimmedPublicId, CLOUDINARY_ARTISTS_PREFIX)
+    ) {
       return false;
     }
 

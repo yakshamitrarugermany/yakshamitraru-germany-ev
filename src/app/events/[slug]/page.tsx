@@ -1,5 +1,6 @@
 import { BrandCard } from "@/components/site/BrandCard";
 import { CloudinaryImage } from "@/components/site/CloudinaryImage";
+import { EventArtistCard } from "@/components/site/EventArtistCard";
 import { EventPhotosSection } from "@/components/site/EventPhotosSection";
 import { EventVideosSection } from "@/components/site/EventVideosSection";
 import {
@@ -8,8 +9,6 @@ import {
   SectionSeparator,
 } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
-import { ARTISTS } from "@/data/artists";
-import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
 import {
   buildEventJsonLd,
   getEventCanonicalUrl,
@@ -26,7 +25,6 @@ import {
 } from "@/lib/public-events";
 import { ArrowLeft, ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -348,20 +346,6 @@ function AboutEventSection({ description }: { description: string }) {
   );
 }
 
-const ARTIST_PORTRAIT_BY_NAME = new Map(
-  ARTISTS.map((artist) => [
-    artist.name.trim().toLowerCase(),
-    artist.heroImage,
-  ]),
-);
-
-function getArtistInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-}
-
 function ArtistsSection({
   artists,
   status,
@@ -389,50 +373,12 @@ function ArtistsSection({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
-        {artists.map((artist, index) => {
-          const portrait = ARTIST_PORTRAIT_BY_NAME.get(
-            artist.name.trim().toLowerCase(),
-          );
-          const initials = getArtistInitials(artist.name);
-
-          return (
-            <BrandCard
-              key={`${artist.name}-${artist.role ?? ""}-${index}`}
-              variant="outline"
-              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4"
-            >
-              <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-xl border border-forest-deep/10 bg-secondary">
-                {portrait ? (
-                  <Image
-                    src={portrait}
-                    alt={getDefaultArtistImageAlt(artist.name, artist.role)}
-                    fill
-                    sizes="96px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="grid h-full w-full place-items-center bg-secondary font-serif text-2xl sm:text-3xl font-medium tracking-wide text-forest-deep"
-                  >
-                    {initials}
-                  </div>
-                )}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="font-serif text-xl sm:text-2xl leading-snug text-forest-deep break-words">
-                  {artist.name}
-                </div>
-                {artist.role && (
-                  <div className="mt-1 text-sm text-ink-soft leading-relaxed break-words">
-                    {artist.role}
-                  </div>
-                )}
-              </div>
-            </BrandCard>
-          );
-        })}
+        {artists.map((artist, index) => (
+          <EventArtistCard
+            key={`${artist.artistId ?? artist.name}-${artist.role ?? ""}-${index}`}
+            artist={artist}
+          />
+        ))}
       </div>
     </section>
   );

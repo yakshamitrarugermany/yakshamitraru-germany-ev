@@ -180,15 +180,40 @@ model Event {
   @@index([status, startDate])
 }
 
+model Artist {
+  id               String        @id @default(cuid())
+  name             String
+  slug             String        @unique
+  photoUrl         String?
+  photoPublicId    String?
+  photoAlt         String?
+  mainRole         String
+  shortDescription String?
+  bio              String?
+  featured         Boolean       @default(false)
+  sortOrder        Int           @default(0)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  eventArtists     EventArtist[]
+
+  @@index([sortOrder])
+}
+
 model EventArtist {
-  id        String  @id @default(cuid())
-  eventId   String
-  event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name      String
-  role      String?
-  sortOrder Int     @default(0)
+  id                String  @id @default(cuid())
+  eventId           String
+  event             Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  artistId          String?
+  artist            Artist? @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  name              String
+  role              String?
+  rolePhotoUrl      String?
+  rolePhotoPublicId String?
+  rolePhotoAlt      String?
+  sortOrder         Int     @default(0)
 
   @@index([eventId, sortOrder])
+  @@index([artistId])
 }
 
 model Media {

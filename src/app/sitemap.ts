@@ -1,3 +1,4 @@
+import { getPublicArtistSitemapEntries } from "@/lib/public-artists";
 import { getPublishedEventSitemapEntries } from "@/lib/public-events";
 import { toAbsoluteSiteUrl } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
@@ -22,11 +23,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  const publishedEvents = await getPublishedEventSitemapEntries();
+  const [publishedEvents, artists] = await Promise.all([
+    getPublishedEventSitemapEntries(),
+    getPublicArtistSitemapEntries(),
+  ]);
+
   const eventEntries: MetadataRoute.Sitemap = publishedEvents.map((event) => ({
     url: toAbsoluteSiteUrl(`/events/${encodeURIComponent(event.slug)}`),
     lastModified: event.updatedAt,
   }));
 
-  return [...staticEntries, ...eventEntries];
+  const artistEntries: MetadataRoute.Sitemap = artists.map((artist) => ({
+    url: toAbsoluteSiteUrl(`/artists/${encodeURIComponent(artist.slug)}`),
+    lastModified: artist.updatedAt,
+  }));
+
+  return [...staticEntries, ...eventEntries, ...artistEntries];
 }

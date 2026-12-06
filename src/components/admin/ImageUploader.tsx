@@ -6,6 +6,7 @@ import {
   CLOUDINARY_ALLOWED_MIME_TYPES,
   MAX_IMAGE_FILE_SIZE_BYTES,
   MAX_IMAGE_FILE_SIZE_MB,
+  type CloudinaryUploadScope,
   type UploadedCloudinaryImage,
 } from "@/lib/cloudinary-utils";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export interface ImageUploaderProps {
   multiple?: boolean;
   maxFiles?: number;
   disabled?: boolean;
+  uploadScope?: CloudinaryUploadScope;
   buttonLabel?: string;
   helperText?: string;
   ariaLabel?: string;
@@ -174,6 +176,7 @@ export function ImageUploader({
   multiple = false,
   maxFiles,
   disabled = false,
+  uploadScope = "events",
   buttonLabel,
   helperText,
   ariaLabel,
@@ -271,7 +274,9 @@ export function ImageUploader({
         credentials: "same-origin",
         headers: {
           Accept: "application/json",
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({ scope: uploadScope }),
       });
 
       const signJson = (await signRes.json().catch(() => null)) as

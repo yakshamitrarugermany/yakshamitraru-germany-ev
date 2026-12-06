@@ -184,6 +184,30 @@ function validateEventImagesOnServer(
     }
   }
 
+  for (const artist of data.artists) {
+    const hasRolePhoto = Boolean(
+      artist.rolePhotoUrl || artist.rolePhotoPublicId,
+    );
+    if (hasRolePhoto) {
+      if (
+        !validateServerCloudinaryAsset(
+          artist.rolePhotoUrl ?? "",
+          artist.rolePhotoPublicId ?? "",
+        )
+      ) {
+        return {
+          success: false,
+          error:
+            "One or more artist role photos have an invalid image URL or asset ID.",
+          fieldErrors: {
+            artists:
+              "Every artist role photo must be uploaded through Cloudinary in the events folder.",
+          },
+        };
+      }
+    }
+  }
+
   return null;
 }
 
@@ -280,11 +304,34 @@ export async function createEventAction(
       });
 
       if (artists.length > 0) {
+        const requestedArtistIds = Array.from(
+          new Set(
+            artists
+              .map((artist) => artist.artistId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        );
+        const validArtistRows =
+          requestedArtistIds.length > 0
+            ? await tx.artist.findMany({
+                where: { id: { in: requestedArtistIds } },
+                select: { id: true },
+              })
+            : [];
+        const validArtistIdSet = new Set(validArtistRows.map((row) => row.id));
+
         await tx.eventArtist.createMany({
           data: artists.map((artist, index) => ({
             eventId: event.id,
+            artistId:
+              artist.artistId && validArtistIdSet.has(artist.artistId)
+                ? artist.artistId
+                : null,
             name: artist.name,
             role: artist.role,
+            rolePhotoUrl: artist.rolePhotoUrl ?? null,
+            rolePhotoPublicId: artist.rolePhotoPublicId ?? null,
+            rolePhotoAlt: artist.rolePhotoAlt ?? null,
             sortOrder: index + 1,
           })),
         });
@@ -333,6 +380,7 @@ export async function createEventAction(
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${created.slug}`);
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: created.id, slug: created.slug };
   } catch (err) {
@@ -374,6 +422,11 @@ export async function updateEventAction(
         id: true,
         slug: true,
         coverImagePublicId: true,
+        artists: {
+          select: {
+            rolePhotoPublicId: true,
+          },
+        },
         media: {
           select: {
             id: true,
@@ -522,11 +575,34 @@ export async function updateEventAction(
       });
 
       if (artists.length > 0) {
+        const requestedArtistIds = Array.from(
+          new Set(
+            artists
+              .map((artist) => artist.artistId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        );
+        const validArtistRows =
+          requestedArtistIds.length > 0
+            ? await tx.artist.findMany({
+                where: { id: { in: requestedArtistIds } },
+                select: { id: true },
+              })
+            : [];
+        const validArtistIdSet = new Set(validArtistRows.map((row) => row.id));
+
         await tx.eventArtist.createMany({
           data: artists.map((artist, index) => ({
             eventId,
+            artistId:
+              artist.artistId && validArtistIdSet.has(artist.artistId)
+                ? artist.artistId
+                : null,
             name: artist.name,
             role: artist.role,
+            rolePhotoUrl: artist.rolePhotoUrl ?? null,
+            rolePhotoPublicId: artist.rolePhotoPublicId ?? null,
+            rolePhotoAlt: artist.rolePhotoAlt ?? null,
             sortOrder: index + 1,
           })),
         });
@@ -614,6 +690,11 @@ export async function updateEventAction(
     for (const video of data.videos) {
       retainedPublicIds.add(video.thumbnailPublicId);
     }
+    for (const artist of artists) {
+      if (artist.rolePhotoPublicId) {
+        retainedPublicIds.add(artist.rolePhotoPublicId);
+      }
+    }
     if (hasCover) {
       retainedPublicIds.add(data.coverImagePublicId);
     }
@@ -633,6 +714,14 @@ export async function updateEventAction(
         publicIdsToDelete.push(row.cloudinaryPublicId);
       }
     }
+    for (const row of existing.artists) {
+      if (
+        row.rolePhotoPublicId &&
+        !retainedPublicIds.has(row.rolePhotoPublicId)
+      ) {
+        publicIdsToDelete.push(row.rolePhotoPublicId);
+      }
+    }
 
     if (publicIdsToDelete.length > 0) {
       await deleteCloudinaryAssets(publicIdsToDelete);
@@ -646,6 +735,7 @@ export async function updateEventAction(
     if (updated.slug !== existing.slug) {
       revalidatePath(`/events/${updated.slug}`);
     }
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: updated.id, slug: updated.slug };
   } catch (err) {
@@ -685,6 +775,11 @@ export async function deleteEventAction(
         id: true,
         slug: true,
         coverImagePublicId: true,
+        artists: {
+          select: {
+            rolePhotoPublicId: true,
+          },
+        },
         media: {
           select: {
             id: true,
@@ -711,6 +806,7 @@ export async function deleteEventAction(
     const publicIdsToDelete = [
       existing.coverImagePublicId,
       ...existing.media.map((row) => row.cloudinaryPublicId),
+      ...existing.artists.map((row) => row.rolePhotoPublicId),
     ];
 
     await deleteCloudinaryAssets(publicIdsToDelete);
@@ -719,6 +815,7 @@ export async function deleteEventAction(
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${existing.slug}`);
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: existing.id, slug: existing.slug };
   } catch (err) {
