@@ -292,3 +292,17 @@ model SiteSetting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+model Milestone {
+  id          String     @id @default(cuid())
+  dateLabel   String
+  title       String
+  description String
+  status      PostStatus @default(DRAFT)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, sortOrder])
+  @@index([sortOrder])
+}

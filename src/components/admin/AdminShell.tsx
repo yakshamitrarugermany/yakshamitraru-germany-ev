@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
+  Compass,
   Image as ImageIcon,
   LayoutDashboard,
   Loader2,
@@ -25,6 +26,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Events", href: "/admin/events", icon: Calendar },
   { label: "Artists", href: "/admin/artists", icon: Users },
+  { label: "Our Journey", href: "/admin/our-journey", icon: Compass },
   { label: "Media", href: "/admin/media", icon: ImageIcon },
   { label: "Inquiries", href: "/admin/inquiries", icon: Mail },
   {

@@ -11,7 +11,8 @@
     "postinstall": "prisma generate",
     "create-admin": "tsx scripts/create-admin.ts",
     "backup-db": "tsx scripts/backup-db.ts",
-    "import-artists": "tsx scripts/import-artists.ts"
+    "import-artists": "tsx scripts/import-artists.ts",
+    "import-milestones": "tsx scripts/import-milestones.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

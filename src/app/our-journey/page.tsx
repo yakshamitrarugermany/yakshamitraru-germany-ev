@@ -1,6 +1,6 @@
 import { BrandCard } from "@/components/site/BrandCard";
 import { OurJourneyTimeline } from "@/components/site/OurJourneyTimeline";
-
+import { OurStorySection } from "@/components/site/OurStorySection";
 import { PageHero } from "@/components/site/PageHero";
 import {
   Section,
@@ -8,8 +8,11 @@ import {
   SectionSeparator,
 } from "@/components/site/Section";
 import { Stat } from "@/components/site/Stat";
+import { getPublicMilestones } from "@/lib/public-milestones";
 import { Compass, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Our Journey — Yakshamitraru Germany e.V.",
@@ -40,7 +43,9 @@ const WHY = [
   },
 ];
 
-export default function OurJourneyPage() {
+export default async function OurJourneyPage() {
+  const milestones = await getPublicMilestones();
+
   return (
     <>
       <PageHero
@@ -65,142 +70,25 @@ export default function OurJourneyPage() {
       />
 
       <Section tone="cream">
-        <div>
-          <div className="eyebrow text-forest flex items-center gap-3">
-            <span className="hairline bg-forest hairline-grow" />
-            <span>The Beginning</span>
-          </div>
-          <h2 className="mt-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.02] text-forest-deep text-balance">
-            The History.
-          </h2>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            Apurva Beleyur’s quest to reconnect to his artistic roots led him to
-            initiate a discussion with a friend (Due to GDPR restriction, name
-            has been masked), whose Yakshagana within him motivated them to
-            perform a first Yakshagana performance together in 2018 in
-            &quot;Kannada Rajyothsava&quot; event organised by Rhein Main
-            Kannada Sangha e.V, in Frankfurt Germany. While Apurva Beleyur
-            convinced organisers to introduce Yakshagana and secured the first
-            lengthy stage performance in Europe, his friend coordinated with
-            costume wearing and make-up. Thereby, Yakshagana was successfully
-            introduced for the first time by the expats in Europe.
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            The duo performed Yakshagana &quot;Babruvahana Kalaga&quot; (Along
-            with a supporting character by Loukya Balasubramaniam) which
-            received standing applause from the audience and the door to
-            <strong> Yakshagana in Europe</strong> opened up. Since then, the
-            duo have performed a number of shows together within Germany until
-            2020 under the informal name <strong>Yakshamitraru</strong>.
-          </p>
-          <h2 className="mt-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.02] text-forest-deep text-balance">
-            Where It All Began.
-          </h2>
-          <p className="mt-8 text-base md:text-lg text-ink-soft leading-relaxed">
-            Every achiever has a story, so does{" "}
-            <strong>Yakshamitraru Germany!</strong>
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            In 2021, while Europe was slowly healing from the Corona pandemic,
-            Yakshagana began to bloom – far beyond the borders of Germany.
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            Apurva Beleyur was invited to Paris, France by the France Kannada
-            Balaga for a Yakshagana Performance. As his friend was not residing
-            in Europe, Apurva Beleyur trained Madhushree Devaraj and took
-            Yakshagana to France under the name{" "}
-            <strong>Yakshamitraru Germany</strong>. He also created the
-            team&apos;s official logo,{" "}
-            <em className="italic font-medium">
-              thereby laying the foundation stone.
-            </em>{" "}
-            for what would grow into
-            <strong>Yakshamitraru Germany</strong>.
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            After the successful performances, Apurva Beleyur initiated, led,
-            conceptualized, named and majorly financed{" "}
-            <strong>Yakshamitraru Germany </strong>and called upon interested
-            theatre background artists in Germany to expand the team. Through
-            which Shashidhar Nairy, Sushma Ravindra got introduced. Later on,
-            the friend joined back to the newly formed team{" "}
-            <strong>Yakshamitraru Germany</strong>. Under Apurva Beleyur’s
-            guidance, the team played Yakshagana &quot;Jatayu Moksha&quot; in
-            Frankfurt, Germany. Afterwards Shrihari Hosamane and Prateek Hegde
-            Bengle contacted Apurva Beleyur and completed the Team.
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            Until 2024, <strong>Yakshamitraru Germany </strong>was the only
-            recognised and established Yakshagana &quot;Team&quot; operated in
-            Europe by expats.
-          </p>
-          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            From 2021 till 2026, Yakshagana was introduced and performed by the
-            team in Germany, France, Sweden, The Netherlands, Poland,
-            Switzerland, Spain, Denmark and Finland.
-          </p>
-          <p className="mt-4 text-base md:text-lg rounded-lg bg-[radial-gradient(ellipse_at_70%_40%,#5a0d18_0%,#2a060b_55%,#1a0308_100%)] px-5 py-4 text-saffron leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
-            <strong>
-              Yakshamitraru Germany created the Yakshagana wave in Europe.
-            </strong>
-          </p>
-        </div>
+        <OurStorySection />
       </Section>
 
-      <Section tone="forest" className="relative overflow-hidden">
-        <SectionHeader
-          eyebrow="Growing Together"
-          title={
-            <>
-              Growing <em className="italic font-light">Beyond</em> a
-              Performance.
-            </>
-          }
-          align="center"
-          className="mx-auto text-cream [&_.eyebrow]:text-saffron [&_.hairline]:bg-saffron"
-        />
-        <div className="mt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center relative z-10">
-          <div className="lg:col-span-7">
-            <p className="text-base md:text-lg text-cream/80 leading-relaxed max-w-2xl">
-              Inspired by the overwhelming response, the founding artists
-              continued performing together at cultural events across Germany.
-            </p>
-            <p className="mt-4 text-base md:text-lg text-cream/80 leading-relaxed max-w-2xl">
-              As interest in Yakshagana steadily grew, more artists joined their
-              mission, transforming a shared passion between two friends into a
-              vibrant cultural community.
-            </p>
-            <p className="mt-4 text-base md:text-lg text-cream/80 leading-relaxed max-w-2xl">
-              Today, Yakshamitraru Germany proudly promotes and preserves the
-              rich tradition of Yakshagana by bringing together artists,
-              enthusiasts, and audiences while keeping this timeless art form
-              alive for future generations across Germany and Europe.
-            </p>
-          </div>
-          <div className="lg:col-span-5">
-            <div className="rounded-sm border border-cream/15 bg-cream/10 p-8 backdrop-blur-sm">
-              <div className="eyebrow text-saffron">A growing circle</div>
-              <h3 className="mt-4 font-serif text-2xl text-cream leading-tight">
-                From two artists to a wider cultural family.
-              </h3>
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      <Section tone="cream" className="relative overflow-hidden">
-        <SectionHeader
-          eyebrow="Milestones"
-          title={
-            <>
-              Journey <em className="italic font-light">Through</em> the Years.
-            </>
-          }
-          align="center"
-          className="mx-auto text-forest-deep [&_.eyebrow]:text-crimson [&_.hairline]:bg-crimson"
-        />
-        <OurJourneyTimeline />
-      </Section>
+      {milestones.length > 0 && (
+        <Section tone="cream" className="relative overflow-hidden">
+          <SectionHeader
+            eyebrow="Milestones"
+            title={
+              <>
+                Journey <em className="italic font-light">Through</em> the
+                Years.
+              </>
+            }
+            align="center"
+            className="mx-auto text-forest-deep [&_.eyebrow]:text-crimson [&_.hairline]:bg-crimson"
+          />
+          <OurJourneyTimeline milestones={milestones} />
+        </Section>
+      )}
 
       <Section tone="forest" className="relative overflow-hidden">
         <div className="mx-auto max-w-4xl">
@@ -270,7 +158,7 @@ export default function OurJourneyPage() {
         </div>
       </Section>
 
-      {/* 8. Why Yakshamitraru Germany */}
+      {/* Why Yakshamitraru Germany */}
       <Section tone="cream" className="pt-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           <div className="lg:col-span-5 lg:sticky lg:top-28">

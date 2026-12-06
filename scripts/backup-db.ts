@@ -93,6 +93,17 @@ const TESTIMONIAL_COLUMNS = [
   "createdAt",
 ] as const;
 
+const MILESTONE_COLUMNS = [
+  "id",
+  "dateLabel",
+  "title",
+  "description",
+  "status",
+  "sortOrder",
+  "createdAt",
+  "updatedAt",
+] as const;
+
 const INQUIRY_COLUMNS = [
   "id",
   "type",
@@ -460,6 +471,17 @@ async function main() {
     },
   });
 
+  let milestones: Array<Record<string, unknown>> | null = null;
+  if (
+    "milestone" in prisma &&
+    typeof prisma.milestone?.findMany === "function" &&
+    (await tableExistsInDatabase("Milestone"))
+  ) {
+    milestones = await prisma.milestone.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+  }
+
   const inquiries = includeInquiries
     ? await prisma.inquiry.findMany({
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -488,6 +510,11 @@ async function main() {
 
   writeTableFiles(backupDir, "Testimonial", testimonials, testimonialColumns);
   summaries.push({ table: "Testimonial", count: testimonials.length });
+
+  if (milestones !== null) {
+    writeTableFiles(backupDir, "Milestone", milestones, MILESTONE_COLUMNS);
+    summaries.push({ table: "Milestone", count: milestones.length });
+  }
 
   if (inquiries !== null) {
     writeTableFiles(backupDir, "Inquiry", inquiries, INQUIRY_COLUMNS);
