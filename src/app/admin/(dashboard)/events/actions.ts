@@ -380,6 +380,7 @@ export async function createEventAction(
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${created.slug}`);
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: created.id, slug: created.slug };
   } catch (err) {
@@ -734,6 +735,7 @@ export async function updateEventAction(
     if (updated.slug !== existing.slug) {
       revalidatePath(`/events/${updated.slug}`);
     }
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: updated.id, slug: updated.slug };
   } catch (err) {
@@ -813,6 +815,7 @@ export async function deleteEventAction(
     revalidatePath("/admin/events");
     revalidatePath("/events");
     revalidatePath(`/events/${existing.slug}`);
+    revalidatePath("/artists", "layout");
 
     return { success: true, id: existing.id, slug: existing.slug };
   } catch (err) {

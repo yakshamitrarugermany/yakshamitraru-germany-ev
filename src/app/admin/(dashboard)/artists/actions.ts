@@ -37,8 +37,8 @@ async function requireAdminSession() {
 
 function revalidateArtistPaths(artistId?: string) {
   revalidatePath("/");
-  revalidatePath("/artists");
-  revalidatePath("/events");
+  revalidatePath("/artists", "layout");
+  revalidatePath("/events", "layout");
   revalidatePath("/admin/artists");
   revalidatePath("/admin/events");
   if (artistId) {

@@ -1,6 +1,9 @@
 import heroAsset from "@/assets/hero.jpg.asset.json";
+import { getPublicArtists } from "@/lib/public-artists";
 import type { Metadata } from "next";
 import ArtistsClient from "./ArtistsClient";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Artists & Ensemble — Yakshamitraru Germany e.V.",
@@ -17,6 +20,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ArtistsPage() {
-  return <ArtistsClient />;
+export default async function ArtistsPage() {
+  const artists = await getPublicArtists();
+  return <ArtistsClient artists={artists} />;
 }

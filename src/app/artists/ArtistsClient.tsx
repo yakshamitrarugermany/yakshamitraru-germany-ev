@@ -1,15 +1,19 @@
-"use client";
 import { ArtistCard } from "@/components/site/ArtistCard";
+import { CloudinaryImage } from "@/components/site/CloudinaryImage";
 import { PageHero } from "@/components/site/PageHero";
 import { Section, SectionHeader } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
-import { ARTISTS } from "@/data/artists";
-import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
-import Image from "next/image";
+import { getArtistInitials } from "@/lib/artists-utils";
+import type { PublicArtistListItem } from "@/lib/public-artists";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-export default function ArtistsClient() {
-  const spotlight = ARTISTS[0];
+interface ArtistsClientProps {
+  artists: ReadonlyArray<PublicArtistListItem>;
+}
+
+export default function ArtistsClient({ artists }: ArtistsClientProps) {
+  const spotlight = artists.find((artist) => artist.featured) ?? null;
 
   return (
     <>
@@ -26,9 +30,9 @@ export default function ArtistsClient() {
         lede="A registered ensemble of vesha performers, bhagavatas and himmela musicians — trained in the Tenkutittu and Badagutittu traditions, based across Germany and touring Europe."
       />
 
-      {/* Spotlight */}
+      {/* Featured Artist Spotlight */}
       {spotlight && (
-        <Section tone="cream">
+        <Section tone="cream" size="sm">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-14 items-center">
             <div className="lg:col-span-6 order-2 lg:order-1">
               <div className="eyebrow text-crimson flex items-center gap-3">
@@ -37,45 +41,79 @@ export default function ArtistsClient() {
               </div>
               <h2 className="mt-6 font-serif text-5xl md:text-6xl leading-[1.02] text-forest-deep text-balance">
                 {spotlight.name.split(" ")[0]}{" "}
-                <em className="italic font-light text-forest-deep/80">
-                  {spotlight.name.split(" ").slice(1).join(" ")}
-                </em>
+                {spotlight.name.split(" ").length > 1 && (
+                  <em className="italic font-light text-forest-deep/80">
+                    {spotlight.name.split(" ").slice(1).join(" ")}
+                  </em>
+                )}
               </h2>
-              <p className="mt-4 eyebrow text-forest-deep/60">
-                {spotlight.role}
+              <p className="mt-4 eyebrow text-forest-deep/65">
+                {spotlight.mainRole}
               </p>
-            </div>
-            <div className="lg:col-span-6 order-1 lg:order-2 relative">
-              <div className="relative aspect-4/5 overflow-hidden rounded-3xl bg-forest-deep media-zoom">
-                <Image
-                  src={spotlight.image}
-                  alt={getDefaultArtistImageAlt(spotlight.name, spotlight.role)}
-                  fill
-                  className="object-cover"
-                />
-                <div
-                  aria-hidden
-                  className="absolute inset-0 bg-linear-to-t from-forest-deep/40 via-transparent to-transparent"
-                />
+
+              {spotlight.shortDescription && (
+                <p className="mt-5 text-base md:text-lg text-ink-soft leading-relaxed line-clamp-4 max-w-xl">
+                  {spotlight.shortDescription}
+                </p>
+              )}
+
+              <div className="mt-7">
+                <Button asChild variant="forest" size="pill">
+                  <Link href={`/artists/${spotlight.slug}`}>
+                    Read more
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
               </div>
-              <div className="hidden md:block absolute -bottom-6 -left-6 rounded-2xl bg-cream shadow-2xl p-5 max-w-55">
-                <div className="eyebrow text-crimson text-[10px]">N° 01</div>
+            </div>
+
+            <div className="lg:col-span-6 order-1 lg:order-2 relative">
+              <Link
+                href={`/artists/${spotlight.slug}`}
+                aria-label={`${spotlight.name} — Read more`}
+                className="group block rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron focus-visible:ring-offset-4 focus-visible:ring-offset-cream"
+              >
+                <div className="relative aspect-4/5 overflow-hidden rounded-3xl bg-forest-deep media-zoom">
+                  {spotlight.photoUrl ? (
+                    <CloudinaryImage
+                      src={spotlight.photoUrl}
+                      alt={spotlight.photoAlt}
+                      fill
+                      sizes="(max-width: 1023px) 100vw, 48vw"
+                      className="object-cover object-top"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="grid h-full w-full place-items-center bg-forest-deep font-serif text-7xl sm:text-8xl font-medium tracking-wide text-cream/85"
+                    >
+                      {getArtistInitials(spotlight.name)}
+                    </div>
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-linear-to-t from-forest-deep/40 via-transparent to-transparent"
+                  />
+                </div>
+              </Link>
+              <div className="hidden md:block absolute -bottom-6 -left-6 rounded-2xl bg-cream shadow-2xl p-5 max-w-55 pointer-events-none">
+                <div className="eyebrow text-crimson text-[10px]">Featured</div>
                 <div className="mt-2 font-serif text-lg text-forest-deep leading-tight">
                   Featured member of the ensemble.
                 </div>
               </div>
               <div
-                aria-hidden
-                className="hidden md:block absolute -top-6 -right-6 h-24 w-24 rounded-full bg-saffron/20 blur-2xl"
+                aria-hidden="true"
+                className="hidden md:block absolute -top-6 -right-6 h-24 w-24 rounded-full bg-saffron/20 blur-2xl pointer-events-none"
               />
             </div>
           </div>
         </Section>
       )}
 
-      {/* Grid */}
-      <Section tone="cream">
-        <div className="flex items-end justify-between flex-wrap gap-4 mb-10 md:mb-14">
+      {/* Team Grid */}
+      <Section tone="cream" size="sm">
+        <div className="flex items-end justify-between flex-wrap gap-4 mb-10 md:mb-12">
           <SectionHeader
             eyebrow="The Team"
             title={
@@ -87,16 +125,24 @@ export default function ArtistsClient() {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 md:gap-8">
-          {ARTISTS.map((a) => (
-            <ArtistCard
-              key={a.name}
-              name={a.name}
-              role={a.role}
-              image={a.image}
-            />
-          ))}
-        </div>
+        {artists.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-7">
+            {artists.map((artist) => (
+              <ArtistCard
+                key={artist.id}
+                name={artist.name}
+                role={artist.mainRole}
+                image={artist.photoUrl}
+                imageAlt={artist.photoAlt}
+                href={`/artists/${artist.slug}`}
+              />
+            ))}
+          </div>
+        )}
+
+        <p className="mt-10 md:mt-12 text-center text-sm sm:text-base italic text-ink-soft">
+          More team members and performers will be added soon. Stay tuned!
+        </p>
       </Section>
 
       {/* Join Us CTA */}

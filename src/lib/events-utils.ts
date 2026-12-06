@@ -46,6 +46,7 @@ export const EVENT_ARTIST_ROLE_SUGGESTIONS = [
 
 export interface EventArtistItem {
   artistId?: string | null;
+  artistSlug?: string | null;
   name: string;
   role: string | null;
   rolePhotoUrl?: string | null;

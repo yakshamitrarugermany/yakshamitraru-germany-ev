@@ -162,6 +162,7 @@ type SelectedPublicEventRow = Pick<
     rolePhotoUrl?: string | null;
     rolePhotoAlt?: string | null;
     artist?: {
+      slug: string;
       photoUrl: string | null;
       photoAlt: string | null;
     } | null;
@@ -249,6 +250,7 @@ export function mapDbEventToEventItem(
     organisedBy,
     artists: row.artists.map((artist) => ({
       artistId: artist.artistId ?? null,
+      artistSlug: artist.artist?.slug ?? null,
       name: artist.name.trim(),
       role: artist.role?.trim() || null,
       rolePhotoUrl: artist.rolePhotoUrl?.trim() || null,
@@ -319,6 +321,7 @@ const PUBLIC_EVENT_DETAIL_SELECT = {
       rolePhotoAlt: true,
       artist: {
         select: {
+          slug: true,
           photoUrl: true,
           photoAlt: true,
         },
