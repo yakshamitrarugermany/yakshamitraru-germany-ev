@@ -1,6 +1,5 @@
 import { BrandCard } from "@/components/site/BrandCard";
 import { OurJourneyTimeline } from "@/components/site/OurJourneyTimeline";
-import { OurStorySection } from "@/components/site/OurStorySection";
 import { PageHero } from "@/components/site/PageHero";
 import {
   Section,
@@ -8,9 +7,11 @@ import {
   SectionSeparator,
 } from "@/components/site/Section";
 import { Stat } from "@/components/site/Stat";
+import { Button } from "@/components/ui/button";
 import { getPublicMilestones } from "@/lib/public-milestones";
-import { Compass, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,19 @@ const WHY = [
   },
 ];
 
+function GoldOrnamentRule() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex items-center justify-center gap-3 select-none"
+    >
+      <span className="h-px w-16 sm:w-28 bg-linear-to-r from-transparent via-saffron-deep/55 to-saffron-deep/80" />
+      <span className="h-1.5 w-1.5 rotate-45 bg-saffron-deep/80" />
+      <span className="h-px w-16 sm:w-28 bg-linear-to-l from-transparent via-saffron-deep/55 to-saffron-deep/80" />
+    </div>
+  );
+}
+
 export default async function OurJourneyPage() {
   const milestones = await getPublicMilestones();
 
@@ -70,7 +84,79 @@ export default async function OurJourneyPage() {
       />
 
       <Section tone="cream">
-        <OurStorySection />
+        <div>
+          <div className="eyebrow text-forest flex items-center gap-3">
+            <span className="hairline bg-forest hairline-grow" />
+            <span>The Beginning</span>
+          </div>
+          <h2 className="mt-6 font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.02] text-forest-deep text-balance">
+            Where It All Began.
+          </h2>
+          <p className="mt-8 text-base md:text-lg text-ink-soft leading-relaxed">
+            Every achiever has a story, so does{" "}
+            <strong>Yakshamitraru Germany!</strong>
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            In 2021, while Europe was slowly healing from the Corona pandemic,
+            Yakshagana began to bloom – far beyond the borders of Germany.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            Apurva Beleyur was invited to Paris, France by the France Kannada
+            Balaga for a Yakshagana Performance. As his friend was not residing
+            in Europe, Apurva Beleyur trained Madhushree Devaraj and took
+            Yakshagana to France under the name{" "}
+            <strong>Yakshamitraru Germany</strong>. He also created the
+            team&apos;s official logo,{" "}
+            <em className="italic font-medium">
+              thereby laying the foundation stone.
+            </em>{" "}
+            for what would grow into
+            <strong>Yakshamitraru Germany</strong>.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            After the successful performances, Apurva Beleyur initiated, led,
+            conceptualized, named and majorly financed{" "}
+            <strong>Yakshamitraru Germany </strong>and called upon interested
+            theatre background artists in Germany to expand the team. Through
+            which Shashidhar Nairy, Sushma Ravindra got introduced. Later on,
+            the friend joined back to the newly formed team{" "}
+            <strong>Yakshamitraru Germany</strong>. Under Apurva Beleyur’s
+            guidance, the team played Yakshagana &quot;Jatayu Moksha&quot; in
+            Frankfurt, Germany. Afterwards Shrihari Hosamane and Prateek Hegde
+            Bengle contacted Apurva Beleyur and completed the Team.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            Until 2024, <strong>Yakshamitraru Germany </strong>was the only
+            recognised and established Yakshagana &quot;Team&quot; operated in
+            Europe by expats.
+          </p>
+          <p className="mt-4 text-base md:text-lg text-ink-soft leading-relaxed text-justify hyphens-none max-sm:text-[15px]">
+            From 2021 till 2026, Yakshagana was introduced and performed by the
+            team in Germany, France, Sweden, The Netherlands, Poland,
+            Switzerland, Spain, Denmark and Finland.
+          </p>
+
+          <div className="mt-8">
+            <Button asChild variant="forest" size="pill">
+              <Link href="/our-journey/our-story">
+                Read our story
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+
+          <figure className="mt-14 md:mt-18 mx-auto max-w-3xl text-center">
+            <GoldOrnamentRule />
+            <blockquote className="my-7 md:my-9 font-serif text-[clamp(1.75rem,3.6vw,3rem)] leading-[1.18] tracking-[-0.02em] text-forest-deep text-balance">
+              &ldquo;Yakshamitraru Germany created the{" "}
+              <em className="italic font-light text-crimson">
+                Yakshagana wave
+              </em>{" "}
+              in Europe.&rdquo;
+            </blockquote>
+            <GoldOrnamentRule />
+          </figure>
+        </div>
       </Section>
 
       {milestones.length > 0 && (

@@ -9,6 +9,7 @@ const STATIC_PUBLIC_PATHS = [
   "/",
   "/events",
   "/our-journey",
+  "/our-journey/our-story",
   "/tradition",
   "/artists",
   "/gallery",
