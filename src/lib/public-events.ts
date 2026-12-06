@@ -155,7 +155,17 @@ type SelectedPublicEventRow = Pick<
   | "coverImageUrl"
   | "coverImageAlt"
 > & {
-  artists: Array<{ name: string; role: string | null }>;
+  artists: Array<{
+    artistId?: string | null;
+    name: string;
+    role: string | null;
+    rolePhotoUrl?: string | null;
+    rolePhotoAlt?: string | null;
+    artist?: {
+      photoUrl: string | null;
+      photoAlt: string | null;
+    } | null;
+  }>;
   media?: Array<{
     id: string;
     type: MediaType;
@@ -238,8 +248,13 @@ export function mapDbEventToEventItem(
     yakshaganaTitle,
     organisedBy,
     artists: row.artists.map((artist) => ({
+      artistId: artist.artistId ?? null,
       name: artist.name.trim(),
       role: artist.role?.trim() || null,
+      rolePhotoUrl: artist.rolePhotoUrl?.trim() || null,
+      rolePhotoAlt: artist.rolePhotoAlt?.trim() || null,
+      artistPhotoUrl: artist.artist?.photoUrl?.trim() || null,
+      artistPhotoAlt: artist.artist?.photoAlt?.trim() || null,
     })),
     weekday: formatCalendarWeekday(row.startDate),
     date: formatCalendarDatePublic(row.startDate),
@@ -294,6 +309,22 @@ const PUBLIC_EVENT_SELECT = {
 
 const PUBLIC_EVENT_DETAIL_SELECT = {
   ...PUBLIC_EVENT_SELECT,
+  artists: {
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: {
+      artistId: true,
+      name: true,
+      role: true,
+      rolePhotoUrl: true,
+      rolePhotoAlt: true,
+      artist: {
+        select: {
+          photoUrl: true,
+          photoAlt: true,
+        },
+      },
+    },
+  },
   media: {
     where: {
       cloudinaryUrl: { not: null },

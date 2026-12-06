@@ -2,9 +2,15 @@ import "server-only";
 
 import {
   CLOUDINARY_ALLOWED_FORMATS,
+  CLOUDINARY_ARTISTS_FOLDER,
+  CLOUDINARY_ARTISTS_PREFIX,
   CLOUDINARY_EVENTS_FOLDER,
+  CLOUDINARY_EVENTS_PREFIX,
+  getCloudinaryFolderForScope,
+  getCloudinaryPrefixForScope,
   isValidCloudinaryImageUrl,
   isValidCloudinaryPublicId,
+  type CloudinaryUploadScope,
 } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import { v2 as cloudinary } from "cloudinary";
@@ -20,7 +26,7 @@ export interface SignedCloudinaryUploadParams {
   timestamp: number;
   apiKey: string;
   cloudName: string;
-  folder: typeof CLOUDINARY_EVENTS_FOLDER;
+  folder: typeof CLOUDINARY_EVENTS_FOLDER | typeof CLOUDINARY_ARTISTS_FOLDER;
   allowed_formats: typeof CLOUDINARY_ALLOWED_FORMATS;
 }
 
@@ -48,13 +54,16 @@ export function getCloudinaryConfig(): CloudinaryConfig {
   return { cloudName, apiKey, apiSecret };
 }
 
-export function signCloudinaryUploadParams(): SignedCloudinaryUploadParams {
+export function signCloudinaryUploadParams(
+  scope: CloudinaryUploadScope = "events",
+): SignedCloudinaryUploadParams {
   const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
   const timestamp = Math.floor(Date.now() / 1000);
+  const folder = getCloudinaryFolderForScope(scope);
 
   const paramsToSign = {
     allowed_formats: CLOUDINARY_ALLOWED_FORMATS,
-    folder: CLOUDINARY_EVENTS_FOLDER,
+    folder,
     timestamp,
   };
 
@@ -65,7 +74,7 @@ export function signCloudinaryUploadParams(): SignedCloudinaryUploadParams {
     timestamp,
     apiKey,
     cloudName,
-    folder: CLOUDINARY_EVENTS_FOLDER,
+    folder,
     allowed_formats: CLOUDINARY_ALLOWED_FORMATS,
   };
 }
@@ -73,11 +82,13 @@ export function signCloudinaryUploadParams(): SignedCloudinaryUploadParams {
 export function validateServerCloudinaryAsset(
   url: string,
   publicId: string,
+  scope: CloudinaryUploadScope = "events",
 ): boolean {
   const cloudName = getCloudinaryCloudName();
   if (!cloudName) return false;
+  const prefix = getCloudinaryPrefixForScope(scope);
   return (
-    isValidCloudinaryPublicId(publicId) &&
+    isValidCloudinaryPublicId(publicId, prefix) &&
     isValidCloudinaryImageUrl(url, cloudName, publicId)
   );
 }
@@ -86,7 +97,11 @@ export async function deleteCloudinaryAsset(
   publicId: string,
 ): Promise<boolean> {
   const trimmed = publicId.trim();
-  if (!isValidCloudinaryPublicId(trimmed)) {
+  const isAllowed =
+    isValidCloudinaryPublicId(trimmed, CLOUDINARY_EVENTS_PREFIX) ||
+    isValidCloudinaryPublicId(trimmed, CLOUDINARY_ARTISTS_PREFIX);
+
+  if (!isAllowed) {
     logDbError(
       "cloudinary/delete",
       "Skipped deletion because public_id is outside the allowed folder prefix.",

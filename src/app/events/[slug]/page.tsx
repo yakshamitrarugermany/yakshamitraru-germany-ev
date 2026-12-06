@@ -9,6 +9,7 @@ import {
 } from "@/components/site/Section";
 import { Button } from "@/components/ui/button";
 import { ARTISTS } from "@/data/artists";
+import { getArtistInitials } from "@/lib/artists-utils";
 import { getDefaultArtistImageAlt } from "@/lib/cloudinary-utils";
 import {
   buildEventJsonLd,
@@ -26,7 +27,6 @@ import {
 } from "@/lib/public-events";
 import { ArrowLeft, ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -355,13 +355,6 @@ const ARTIST_PORTRAIT_BY_NAME = new Map(
   ]),
 );
 
-function getArtistInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-}
-
 function ArtistsSection({
   artists,
   status,
@@ -390,9 +383,14 @@ function ArtistsSection({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
         {artists.map((artist, index) => {
-          const portrait = ARTIST_PORTRAIT_BY_NAME.get(
-            artist.name.trim().toLowerCase(),
-          );
+          const portrait =
+            artist.rolePhotoUrl ||
+            artist.artistPhotoUrl ||
+            ARTIST_PORTRAIT_BY_NAME.get(artist.name.trim().toLowerCase());
+          const portraitAlt =
+            (artist.rolePhotoUrl ? artist.rolePhotoAlt : null) ||
+            (artist.artistPhotoUrl ? artist.artistPhotoAlt : null) ||
+            getDefaultArtistImageAlt(artist.name, artist.role);
           const initials = getArtistInitials(artist.name);
 
           return (
@@ -403,9 +401,9 @@ function ArtistsSection({
             >
               <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-xl border border-forest-deep/10 bg-secondary">
                 {portrait ? (
-                  <Image
+                  <CloudinaryImage
                     src={portrait}
-                    alt={getDefaultArtistImageAlt(artist.name, artist.role)}
+                    alt={portraitAlt}
                     fill
                     sizes="96px"
                     className="object-cover"

@@ -45,8 +45,14 @@ export const EVENT_ARTIST_ROLE_SUGGESTIONS = [
 ] as const;
 
 export interface EventArtistItem {
+  artistId?: string | null;
   name: string;
   role: string | null;
+  rolePhotoUrl?: string | null;
+  rolePhotoPublicId?: string | null;
+  rolePhotoAlt?: string | null;
+  artistPhotoUrl?: string | null;
+  artistPhotoAlt?: string | null;
 }
 
 export function slugifyEventTitle(title: string): string {
@@ -63,7 +69,14 @@ export function slugifyEventTitle(title: string): string {
 }
 
 export function normalizeEventArtists(
-  rawArtists: ReadonlyArray<{ name: string; role?: string | null }>,
+  rawArtists: ReadonlyArray<{
+    artistId?: string | null;
+    name: string;
+    role?: string | null;
+    rolePhotoUrl?: string | null;
+    rolePhotoPublicId?: string | null;
+    rolePhotoAlt?: string | null;
+  }>,
 ): EventArtistItem[] {
   const seen = new Set<string>();
   const result: EventArtistItem[] = [];
@@ -73,10 +86,22 @@ export function normalizeEventArtists(
     if (!name) continue;
     const trimmedRole = item.role?.trim() ?? "";
     const role = trimmedRole || null;
-    const key = `${name.toLowerCase()}\0${(role ?? "").toLowerCase()}`;
+    const artistId = item.artistId?.trim() || null;
+    const rolePhotoUrl = item.rolePhotoUrl?.trim() || null;
+    const rolePhotoPublicId = item.rolePhotoPublicId?.trim() || null;
+    const hasRolePhoto = Boolean(rolePhotoUrl && rolePhotoPublicId);
+    const rolePhotoAlt = hasRolePhoto ? item.rolePhotoAlt?.trim() || null : null;
+    const key = `${(artistId ?? "").toLowerCase()}\0${name.toLowerCase()}\0${(role ?? "").toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push({ name, role });
+    result.push({
+      artistId,
+      name,
+      role,
+      rolePhotoUrl: hasRolePhoto ? rolePhotoUrl : null,
+      rolePhotoPublicId: hasRolePhoto ? rolePhotoPublicId : null,
+      rolePhotoAlt,
+    });
     if (result.length >= MAX_EVENT_ARTISTS) break;
   }
 

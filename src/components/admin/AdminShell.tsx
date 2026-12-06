@@ -13,6 +13,7 @@ import {
   Mail,
   Menu,
   MessageSquareQuote,
+  Users,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -23,6 +24,7 @@ import { type ReactNode, useEffect, useState } from "react";
 const ADMIN_NAV_ITEMS = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Events", href: "/admin/events", icon: Calendar },
+  { label: "Artists", href: "/admin/artists", icon: Users },
   { label: "Media", href: "/admin/media", icon: ImageIcon },
   { label: "Inquiries", href: "/admin/inquiries", icon: Mail },
   {

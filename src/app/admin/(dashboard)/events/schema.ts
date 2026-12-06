@@ -21,23 +21,57 @@ import {
 } from "@/lib/events-utils";
 import { z } from "zod";
 
-export const eventArtistSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Artist name is required")
-    .max(
-      MAX_EVENT_ARTIST_NAME_LENGTH,
-      `Artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters`,
-    ),
-  role: z
-    .string()
-    .trim()
-    .max(
-      MAX_EVENT_ARTIST_ROLE_LENGTH,
-      `Role must be at most ${MAX_EVENT_ARTIST_ROLE_LENGTH} characters`,
-    ),
-});
+export const eventArtistSchema = z
+  .object({
+    artistId: z.string().trim().optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Artist name is required")
+      .max(
+        MAX_EVENT_ARTIST_NAME_LENGTH,
+        `Artist name must be at most ${MAX_EVENT_ARTIST_NAME_LENGTH} characters`,
+      ),
+    role: z
+      .string()
+      .trim()
+      .max(
+        MAX_EVENT_ARTIST_ROLE_LENGTH,
+        `Role must be at most ${MAX_EVENT_ARTIST_ROLE_LENGTH} characters`,
+      ),
+    rolePhotoUrl: z.string().trim().optional(),
+    rolePhotoPublicId: z.string().trim().optional(),
+    rolePhotoAlt: z
+      .string()
+      .trim()
+      .max(
+        MAX_IMAGE_ALT_LENGTH,
+        `Alt text must be at most ${MAX_IMAGE_ALT_LENGTH} characters`,
+      )
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasUrl = Boolean(data.rolePhotoUrl);
+    const hasPublicId = Boolean(data.rolePhotoPublicId);
+    if (hasUrl !== hasPublicId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rolePhotoUrl"],
+        message:
+          "Role photo metadata is incomplete. Please upload the photo again.",
+      });
+    } else if (
+      hasUrl &&
+      hasPublicId &&
+      !isValidCloudinaryPublicId(data.rolePhotoPublicId!)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rolePhotoUrl"],
+        message: "Role photo must be uploaded via Cloudinary.",
+      });
+    }
+  });
 
 export const eventPhotoSchema = z.object({
   id: z.string().optional(),

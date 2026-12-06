@@ -65,11 +65,20 @@ import {
   useWatch,
 } from "react-hook-form";
 
+export interface AdminEventArtistOption {
+  id: string;
+  name: string;
+  mainRole: string;
+}
+
 interface AdminEventFormProps {
   mode: "create" | "edit";
   eventId?: string;
   defaultValues?: Partial<EventFormValues>;
+  artistOptions?: AdminEventArtistOption[];
 }
+
+const GUEST_ARTIST_VALUE = "__guest__";
 
 const inputClass =
   "w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-forest-deep focus:outline-none transition-colors";
@@ -86,11 +95,15 @@ export function AdminEventForm({
   mode,
   eventId,
   defaultValues,
+  artistOptions = [],
 }: AdminEventFormProps) {
   const router = useRouter();
   const [coverUploading, setCoverUploading] = useState(false);
   const [photosUploading, setPhotosUploading] = useState(false);
   const [videoUploadingMap, setVideoUploadingMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [artistPhotoUploadingMap, setArtistPhotoUploadingMap] = useState<
     Record<string, boolean>
   >({});
 
@@ -104,6 +117,7 @@ export function AdminEventForm({
     getValues,
     setError,
     clearErrors,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
@@ -172,10 +186,23 @@ export function AdminEventForm({
     useWatch({ control, name: "coverImageUrl" }) ?? "";
   const watchedCoverImageAlt =
     useWatch({ control, name: "coverImageAlt" }) ?? "";
+  const watchedArtists = useWatch({ control, name: "artists" }) ?? [];
   const watchedVideos = useWatch({ control, name: "videos" }) ?? [];
 
+  const artistOptionById = useMemo(
+    () => new Map(artistOptions.map((option) => [option.id, option])),
+    [artistOptions],
+  );
+
   const videosUploading = Object.values(videoUploadingMap).some(Boolean);
-  const isUploadingAny = coverUploading || photosUploading || videosUploading;
+  const artistPhotosUploading = Object.values(artistPhotoUploadingMap).some(
+    Boolean,
+  );
+  const isUploadingAny =
+    coverUploading ||
+    photosUploading ||
+    videosUploading ||
+    artistPhotosUploading;
 
   const titleRegistration = register("title");
   const slugRegistration = register("slug");
@@ -239,36 +266,47 @@ export function AdminEventForm({
   function handleCoverUploaded(images: UploadedCloudinaryImage[]) {
     const first = images[0];
     if (!first) return;
+    // Update both fields before validating so superRefine never sees a half-updated pair.
     setValue("coverImageUrl", first.secure_url, {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
     setValue("coverImagePublicId", first.public_id, {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
-    clearErrors("coverImageUrl");
+    clearErrors(["coverImageUrl", "coverImagePublicId"]);
+    void trigger(["coverImageUrl", "coverImagePublicId"]);
   }
 
   function handleRemoveCoverImage() {
-    setValue("coverImageUrl", "", { shouldDirty: true, shouldValidate: true });
+    setValue("coverImageUrl", "", {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
     setValue("coverImagePublicId", "", {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
-    setValue("coverImageAlt", "", { shouldDirty: true, shouldValidate: true });
-    clearErrors(["coverImageUrl", "coverImageAlt"]);
+    setValue("coverImageAlt", "", {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    clearErrors(["coverImageUrl", "coverImagePublicId", "coverImageAlt"]);
   }
 
   function handlePhotosUploaded(images: UploadedCloudinaryImage[]) {
     const remaining = Math.max(0, MAX_EVENT_PHOTOS - photoFields.length);
     for (const img of images.slice(0, remaining)) {
-      appendPhoto({
-        url: img.secure_url,
-        publicId: img.public_id,
-        altText: "",
-        caption: "",
-      });
+      appendPhoto(
+        {
+          url: img.secure_url,
+          publicId: img.public_id,
+          altText: "",
+          caption: "",
+        },
+        { shouldFocus: false },
+      );
     }
     clearErrors("photos");
   }
@@ -281,24 +319,79 @@ export function AdminEventForm({
     if (!first) return;
     setValue(`videos.${index}.thumbnailUrl`, first.secure_url, {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
     setValue(`videos.${index}.thumbnailPublicId`, first.public_id, {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
-    clearErrors([`videos.${index}.thumbnailUrl`, `videos.${index}.thumbnailPublicId`]);
+    clearErrors([
+      `videos.${index}.thumbnailUrl`,
+      `videos.${index}.thumbnailPublicId`,
+    ]);
+    void trigger([
+      `videos.${index}.thumbnailUrl`,
+      `videos.${index}.thumbnailPublicId`,
+    ]);
   }
 
   function handleRemoveVideoThumbnail(index: number) {
     setValue(`videos.${index}.thumbnailUrl`, "", {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
     setValue(`videos.${index}.thumbnailPublicId`, "", {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: false,
     });
+    clearErrors([
+      `videos.${index}.thumbnailUrl`,
+      `videos.${index}.thumbnailPublicId`,
+    ]);
+  }
+
+  function handleArtistRolePhotoUploaded(
+    index: number,
+    images: UploadedCloudinaryImage[],
+  ) {
+    const first = images[0];
+    if (!first) return;
+    setValue(`artists.${index}.rolePhotoUrl`, first.secure_url, {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    setValue(`artists.${index}.rolePhotoPublicId`, first.public_id, {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    clearErrors([
+      `artists.${index}.rolePhotoUrl`,
+      `artists.${index}.rolePhotoPublicId`,
+    ]);
+    void trigger([
+      `artists.${index}.rolePhotoUrl`,
+      `artists.${index}.rolePhotoPublicId`,
+    ]);
+  }
+
+  function handleRemoveArtistRolePhoto(index: number) {
+    setValue(`artists.${index}.rolePhotoUrl`, "", {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    setValue(`artists.${index}.rolePhotoPublicId`, "", {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    setValue(`artists.${index}.rolePhotoAlt`, "", {
+      shouldDirty: true,
+      shouldValidate: false,
+    });
+    clearErrors([
+      `artists.${index}.rolePhotoUrl`,
+      `artists.${index}.rolePhotoPublicId`,
+      `artists.${index}.rolePhotoAlt`,
+    ]);
   }
 
   return (
@@ -618,8 +711,9 @@ export function AdminEventForm({
           </span>
         </div>
         <p className="text-xs text-ink-soft mb-4">
-          What they performed or led, for example Bhagavatha (singer), Maddale,
-          Chende, Lead performer, Director. Order is the display order.
+          Pick an existing ensemble artist or type a guest name, set their role
+          in this event, and optionally upload a photo of them in that role.
+          Order is the display order.
         </p>
 
         <datalist id="event-artist-role-suggestions">
@@ -633,30 +727,173 @@ export function AdminEventForm({
             No artists listed yet.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {artistFields.map((field, index) => {
+              const currentArtist = watchedArtists[index];
+              const selectedArtistId = currentArtist?.artistId?.trim() || "";
+              const linkedOption = selectedArtistId
+                ? artistOptionById.get(selectedArtistId)
+                : undefined;
+              const rolePhotoUrl = currentArtist?.rolePhotoUrl ?? "";
+              const isRowUploading = Boolean(artistPhotoUploadingMap[field.id]);
               const nameError = errors.artists?.[index]?.name;
               const roleError = errors.artists?.[index]?.role;
+              const rolePhotoError =
+                errors.artists?.[index]?.rolePhotoUrl ||
+                errors.artists?.[index]?.rolePhotoPublicId;
+
               return (
                 <div
                   key={field.id}
-                  className="rounded-lg border border-border bg-background/60 p-3.5 sm:p-4"
+                  className="rounded-xl border border-border bg-background/60 p-4 space-y-4"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-start">
+                  <input
+                    type="hidden"
+                    {...register(`artists.${index}.artistId`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`artists.${index}.rolePhotoUrl`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`artists.${index}.rolePhotoPublicId`)}
+                  />
+                  <input
+                    type="hidden"
+                    {...register(`artists.${index}.rolePhotoAlt`)}
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-full bg-forest-deep/10 border border-forest-deep/20 px-2.5 py-0.5 font-mono text-xs font-medium text-forest-deep tabular-nums">
+                      #{index + 1}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={index === 0 || isSubmitting}
+                        onClick={() => moveArtist(index, index - 1)}
+                        aria-label={`Move artist ${index + 1} up`}
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={
+                          index === artistFields.length - 1 || isSubmitting
+                        }
+                        onClick={() => moveArtist(index, index + 1)}
+                        aria-label={`Move artist ${index + 1} down`}
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={isSubmitting || isRowUploading}
+                        onClick={() => {
+                          setArtistPhotoUploadingMap((prev) => {
+                            const next = { ...prev };
+                            delete next[field.id];
+                            return next;
+                          });
+                          removeArtist(index);
+                        }}
+                        aria-label={`Remove artist ${index + 1}`}
+                        title="Remove artist"
+                        className="text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                    {artistOptions.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor={`event-artist-select-${index}`}
+                          className={labelClass}
+                        >
+                          Ensemble artist
+                        </label>
+                        <Select
+                          value={
+                            linkedOption
+                              ? linkedOption.id
+                              : GUEST_ARTIST_VALUE
+                          }
+                          disabled={isSubmitting}
+                          onValueChange={(value) => {
+                            if (!value || value === GUEST_ARTIST_VALUE) {
+                              setValue(`artists.${index}.artistId`, "", {
+                                shouldDirty: true,
+                              });
+                              return;
+                            }
+                            const chosen = artistOptionById.get(value);
+                            if (!chosen) return;
+                            setValue(`artists.${index}.artistId`, chosen.id, {
+                              shouldDirty: true,
+                            });
+                            setValue(`artists.${index}.name`, chosen.name, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                            clearErrors(`artists.${index}.name`);
+                          }}
+                        >
+                          <SelectTrigger
+                            id={`event-artist-select-${index}`}
+                            className="w-full h-10 bg-background px-3.5 text-sm"
+                          >
+                            <SelectValue>
+                              {linkedOption
+                                ? `${linkedOption.name} (${linkedOption.mainRole})`
+                                : "Guest / custom name"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={GUEST_ARTIST_VALUE}>
+                              Guest / custom name
+                            </SelectItem>
+                            {artistOptions.map((option) => (
+                              <SelectItem key={option.id} value={option.id}>
+                                {option.name} ({option.mainRole})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
                     <div>
                       <label
                         htmlFor={`event-artist-name-${index}`}
                         className={labelClass}
                       >
-                        Name <span className="text-crimson">*</span>
+                        {linkedOption ? "Name (linked)" : "Guest name"}{" "}
+                        <span className="text-crimson">*</span>
                       </label>
                       <input
                         id={`event-artist-name-${index}`}
                         type="text"
                         maxLength={MAX_EVENT_ARTIST_NAME_LENGTH}
+                        readOnly={Boolean(linkedOption)}
                         placeholder="Artist name"
                         aria-invalid={nameError ? true : undefined}
-                        className={inputClass}
+                        className={cn(
+                          inputClass,
+                          linkedOption && "bg-muted/50 text-ink-soft",
+                        )}
                         {...register(`artists.${index}.name`)}
                       />
                       {nameError && (
@@ -669,14 +906,14 @@ export function AdminEventForm({
                         htmlFor={`event-artist-role-${index}`}
                         className={labelClass}
                       >
-                        Role
+                        Role in this event
                       </label>
                       <input
                         id={`event-artist-role-${index}`}
                         type="text"
                         maxLength={MAX_EVENT_ARTIST_ROLE_LENGTH}
                         list="event-artist-role-suggestions"
-                        placeholder="e.g. Bhagavatha (singer)"
+                        placeholder="e.g. Krishna, Bhagavatha, Chende"
                         aria-invalid={roleError ? true : undefined}
                         className={inputClass}
                         {...register(`artists.${index}.role`)}
@@ -685,42 +922,87 @@ export function AdminEventForm({
                         <p className={errorClass}>{roleError.message}</p>
                       )}
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-1 sm:pt-6">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        disabled={index === 0}
-                        onClick={() => moveArtist(index, index - 1)}
-                        aria-label={`Move artist ${index + 1} up`}
-                        title="Move up"
-                      >
-                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        disabled={index === artistFields.length - 1}
-                        onClick={() => moveArtist(index, index + 1)}
-                        aria-label={`Move artist ${index + 1} down`}
-                        title="Move down"
-                      >
-                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => removeArtist(index)}
-                        aria-label={`Remove artist ${index + 1}`}
-                        title="Remove artist"
-                        className="text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
+                  {/* Optional role photo */}
+                  <div className="border-t border-border/70 pt-3.5 space-y-2.5">
+                    <span className={labelClass}>
+                      Photo in this role (optional)
+                    </span>
+
+                    {!rolePhotoUrl ? (
+                      <ImageUploader
+                        compact
+                        multiple={false}
+                        maxFiles={1}
+                        disabled={isSubmitting}
+                        buttonLabel="Upload role photo"
+                        ariaLabel={`Upload role photo for artist ${index + 1}`}
+                        onUploadComplete={(imgs) =>
+                          handleArtistRolePhotoUploaded(index, imgs)
+                        }
+                        onUploadingChange={(busy) =>
+                          setArtistPhotoUploadingMap((prev) => ({
+                            ...prev,
+                            [field.id]: busy,
+                          }))
+                        }
+                      />
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-3.5">
+                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+                          <CloudinaryImage
+                            src={rolePhotoUrl}
+                            alt={
+                              currentArtist?.name
+                                ? `${currentArtist.name}${currentArtist.role ? `, ${currentArtist.role}` : ""}`
+                                : `Artist ${index + 1} role photo`
+                            }
+                            fill
+                            sizes="80px"
+                            className="object-cover"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ImageUploader
+                            compact
+                            multiple={false}
+                            maxFiles={1}
+                            disabled={isSubmitting}
+                            buttonLabel="Replace role photo"
+                            ariaLabel={`Replace role photo for artist ${index + 1}`}
+                            onUploadComplete={(imgs) =>
+                              handleArtistRolePhotoUploaded(index, imgs)
+                            }
+                            onUploadingChange={(busy) =>
+                              setArtistPhotoUploadingMap((prev) => ({
+                                ...prev,
+                                [field.id]: busy,
+                              }))
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isSubmitting || isRowUploading}
+                            onClick={() => handleRemoveArtistRolePhoto(index)}
+                            className="min-h-10 sm:min-h-8 text-crimson border-crimson/70 hover:bg-crimson/10 hover:text-crimson focus-visible:ring-crimson"
+                          >
+                            <Trash2
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            Remove
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {rolePhotoError && (
+                      <p className={errorClass}>{rolePhotoError.message}</p>
+                    )}
                   </div>
                 </div>
               );
@@ -734,7 +1016,16 @@ export function AdminEventForm({
             variant="outline"
             size="sm"
             disabled={artistFields.length >= MAX_EVENT_ARTISTS}
-            onClick={() => appendArtist({ name: "", role: "" })}
+            onClick={() =>
+              appendArtist({
+                artistId: "",
+                name: "",
+                role: "",
+                rolePhotoUrl: "",
+                rolePhotoPublicId: "",
+                rolePhotoAlt: "",
+              })
+            }
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add artist

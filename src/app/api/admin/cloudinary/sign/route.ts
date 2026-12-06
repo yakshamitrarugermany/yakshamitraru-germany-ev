@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { signCloudinaryUploadParams } from "@/lib/cloudinary";
+import type { CloudinaryUploadScope } from "@/lib/cloudinary-utils";
 import { logDbError } from "@/lib/db-error";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -35,8 +36,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let scope: CloudinaryUploadScope = "events";
   try {
-    const signed = signCloudinaryUploadParams();
+    const body = (await request.json().catch(() => null)) as {
+      scope?: unknown;
+    } | null;
+    if (body?.scope === "artists") {
+      scope = "artists";
+    }
+  } catch {
+    scope = "events";
+  }
+
+  try {
+    const signed = signCloudinaryUploadParams(scope);
     return NextResponse.json(signed, {
       status: 200,
       headers: NO_STORE_HEADERS,

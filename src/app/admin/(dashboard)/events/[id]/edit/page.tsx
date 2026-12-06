@@ -23,50 +23,67 @@ export default async function EditAdminEventPage({
   const { id } = await params;
 
   let event;
+  let artistOptions: Array<{ id: string; name: string; mainRole: string }> = [];
   try {
-    event = await prisma.event.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        title: true,
-        yakshaganaTitle: true,
-        organisedBy: true,
-        artists: {
-          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-          select: {
-            name: true,
-            role: true,
+    [event, artistOptions] = await Promise.all([
+      prisma.event.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          title: true,
+          yakshaganaTitle: true,
+          organisedBy: true,
+          artists: {
+            orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+            select: {
+              artistId: true,
+              name: true,
+              role: true,
+              rolePhotoUrl: true,
+              rolePhotoPublicId: true,
+              rolePhotoAlt: true,
+            },
+          },
+          slug: true,
+          description: true,
+          eventType: true,
+          startDate: true,
+          timeText: true,
+          reservationUrl: true,
+          venueName: true,
+          address: true,
+          city: true,
+          country: true,
+          bookingRequired: true,
+          status: true,
+          coverImageUrl: true,
+          coverImagePublicId: true,
+          coverImageAlt: true,
+          media: {
+            orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+            select: {
+              id: true,
+              type: true,
+              cloudinaryUrl: true,
+              cloudinaryPublicId: true,
+              embedUrl: true,
+              altText: true,
+              title: true,
+            },
           },
         },
-        slug: true,
-        description: true,
-        eventType: true,
-        startDate: true,
-        timeText: true,
-        reservationUrl: true,
-        venueName: true,
-        address: true,
-        city: true,
-        country: true,
-        bookingRequired: true,
-        status: true,
-        coverImageUrl: true,
-        coverImagePublicId: true,
-        coverImageAlt: true,
-        media: {
-          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      }),
+      prisma.artist
+        .findMany({
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           select: {
             id: true,
-            type: true,
-            cloudinaryUrl: true,
-            cloudinaryPublicId: true,
-            embedUrl: true,
-            altText: true,
-            title: true,
+            name: true,
+            mainRole: true,
           },
-        },
-      },
-    });
+        })
+        .catch(() => []),
+    ]);
   } catch (err) {
     logDbError(
       "admin/events/edit",
@@ -139,13 +156,18 @@ export default async function EditAdminEventPage({
       <AdminEventForm
         mode="edit"
         eventId={event.id}
+        artistOptions={artistOptions}
         defaultValues={{
           title: event.title,
           yakshaganaTitle: event.yakshaganaTitle ?? "",
           organisedBy: event.organisedBy ?? "",
           artists: event.artists.map((artist) => ({
+            artistId: artist.artistId ?? "",
             name: artist.name,
             role: artist.role ?? "",
+            rolePhotoUrl: artist.rolePhotoUrl ?? "",
+            rolePhotoPublicId: artist.rolePhotoPublicId ?? "",
+            rolePhotoAlt: artist.rolePhotoAlt ?? "",
           })),
           slug: event.slug,
           slugManuallyEdited: true,
